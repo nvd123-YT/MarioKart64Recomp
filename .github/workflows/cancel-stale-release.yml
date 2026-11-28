@@ -1,0 +1,30 @@
+name: Cancel stale release build
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cancel-stale-release:
+    name: Cancel stale release run 15
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cancel run 15 if still active
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          status="$(gh api "repos/$REPOSITORY/actions/runs/46119263381" --jq '.status')"
+          if [[ "$status" == "completed" ]]; then
+            echo "Run 15 is already complete."
+            exit 0
+          fi
+          gh api --method POST "repos/$REPOSITORY/actions/runs/46119263381/cancel"
+          echo "Cancellation requested for stale run 15."
