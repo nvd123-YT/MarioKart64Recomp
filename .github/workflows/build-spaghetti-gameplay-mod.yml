@@ -29,7 +29,6 @@ jobs:
       - name: Initialize only the required build submodules
         run: |
           git submodule update --init MarioKart64RecompSyms lib/mk64 lib/N64ModernRuntime
-          git submodule update --init --recursive lib/N64ModernRuntime/N64Recomp
 
       - name: Install MIPS and CMake build tools
         run: |
