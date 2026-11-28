@@ -32,6 +32,36 @@ jobs:
             exit 1
           fi
 
+      - name: Diagnose MK64_TOKEN identity and repository access
+        shell: bash
+        env:
+          MK64_TOKEN: ${{ secrets.MK64_TOKEN }}
+        run: |
+          set -euo pipefail
+          user_status="$(curl -sS -o "$RUNNER_TEMP/mk64-token-user.json" -w '%{http_code}' \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $MK64_TOKEN" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            https://api.github.com/user)"
+          if [[ "$user_status" == "200" ]]; then
+            echo "MK64_TOKEN authenticates as: $(jq -r '.login // "unknown"' "$RUNNER_TEMP/mk64-token-user.json")"
+          else
+            echo "::error::MK64_TOKEN identity check returned HTTP $user_status"
+            jq -r '.message // "No GitHub API error details"' "$RUNNER_TEMP/mk64-token-user.json" || true
+          fi
+
+          repo_status="$(curl -sS -o "$RUNNER_TEMP/mk64-token-repo.json" -w '%{http_code}' \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $MK64_TOKEN" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            https://api.github.com/repos/nvd123-YT/mk64)"
+          echo "MK64_TOKEN access to nvd123-YT/mk64: HTTP $repo_status"
+          if [[ "$repo_status" == "200" ]]; then
+            jq '{full_name, private, permissions}' "$RUNNER_TEMP/mk64-token-repo.json"
+          else
+            jq -r '.message // "No GitHub API error details"' "$RUNNER_TEMP/mk64-token-repo.json" || true
+          fi
+
       - name: Probe private ROM repository access
         id: rom_checkout
         uses: actions/checkout@v4
