@@ -99,6 +99,497 @@ jobs:
           ./N64Recomp us.toml
           ./RSPRecomp aspMain.us.toml
 
+      - name: Patch fmt consteval compatibility for Clang on Windows
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $header = Join-Path $PWD "lib\N64ModernRuntime\N64Recomp\lib\fmt\include\fmt\base.h"
+          if (-not (Test-Path $header)) {
+            throw "Expected bundled fmt base.h was not found: $header"
+          }
+          $content = Get-Content -LiteralPath $header -Raw
+          $startMarker = "// Detect consteval, C++20 constexpr extensions and std::is_constant_evaluated."
+          $ifMarker = "#if !defined(__cpp_lib_is_constant_evaluated)"
+          if ($content.Contains("#ifndef FMT_USE_CONSTEVAL")) {
+            Write-Host "fmt already supports the FMT_USE_CONSTEVAL override."
+          } else {
+            $startIndex = $content.IndexOf($startMarker)
+            $ifIndex = $content.IndexOf($ifMarker, $startIndex)
+            if ($startIndex -lt 0 -or $ifIndex -lt 0) {
+              throw "Could not locate fmt consteval feature detection block."
+            }
+            $newline = if ($content.Contains("`r`n")) { "`r`n" } else { "`n" }
+            $content = $content.Insert($startIndex, "#ifndef FMT_USE_CONSTEVAL$newline")
+            $endIndex = $content.IndexOf("#if FMT_USE_CONSTEVAL", $ifIndex + "#ifndef FMT_USE_CONSTEVAL".Length)
+            if ($endIndex -lt 0) {
+              throw "Could not locate end of fmt consteval feature detection block."
+            }
+            $content = $content.Insert($endIndex, "#endif // FMT_USE_CONSTEVAL override$newline")
+            Set-Content -LiteralPath $header -Value $content -NoNewline
+          }
+          if (-not (Select-String -LiteralPath $header -Pattern '^#ifndef FMT_USE_CONSTEVAL
+          # enable ccache
+          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          
+          cmake -DCMAKE_BUILD_TYPE=${{ matrix.type }} -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER=clang++-15 -DCMAKE_C_COMPILER=clang-15 -DCMAKE_MAKE_PROGRAM=ninja -G Ninja -S . -B cmake-build
+          cmake --build cmake-build --config ${{ matrix.type }} --target MarioKart64Recompiled -j $(nproc)
+      - name: Prepare Archive
+        run: |
+          mv cmake-build/MarioKart64Recompiled MarioKart64Recompiled
+          rm -rf assets/scss
+          tar -czf MarioKart64Recompiled.tar.gz MarioKart64Recompiled assets/ recompcontrollerdb.txt
+      - name: Archive MarioKart64Recomp
+        uses: actions/upload-artifact@v4
+        with:
+          name: MarioKart64Recompiled-${{ runner.os }}-X64-${{ matrix.type }}
+          path: MarioKart64Recompiled.tar.gz
+      - name: Build AppImage
+        run: |-
+          ./.github/linux/appimage.sh 
+      - name: MarioKart64Recomp AppImage
+        uses: actions/upload-artifact@v4
+        with:
+          name: MarioKart64Recompiled-AppImage-X64-${{ matrix.type }}
+          path: MarioKart64Recompiled-*.AppImage
+  build-linux-flatpak:
+    runs-on: ubuntu-latest
+    env:
+      FLATPAK_ID: io.github.mariokart64recomp.mariokart64recomp
+      FREEDESKTOP_VERSION: 23.08
+      LLVM_VERSION: 18
+    strategy:
+      matrix:
+        type: ${{ inputs.release_only && fromJSON('["Release"]') || fromJSON('["Debug", "Release"]') }}
+        os: [ ubuntu-latest ]
+    name: ${{ matrix.os }} (x64, ${{ matrix.type }}, Flatpak)
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
+          submodules: recursive
+      - name: ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ${{ matrix.os }}-z64re-ccache-${{ matrix.type }}-x64-${{ inputs.N64RECOMP_COMMIT }}
+      - name: Install Linux Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak-builder ccache lld
+
+      - name: Get extra dependencies
+        uses: actions/checkout@v4
+        with:
+          repository: nvd123-YT/mk64
+          ref: main
+          token: ${{ secrets.MK64_TOKEN }}
+          path: mk64recomp-secret
+      - name: Prepare Build
+        run: |
+          if [ -f "mk64recomp-secret/mk64.us.z64" ]; then
+            cp "mk64recomp-secret/mk64.us.z64" ./mk64.us.z64
+          elif [ -f "mk64recomp-secret/Mario Kart 64 (USA).z64" ]; then
+            cp "mk64recomp-secret/Mario Kart 64 (USA).z64" ./mk64.us.z64
+          else
+            echo "::error::ROM not found. Expected mk64.us.z64 or Mario Kart 64 (USA).z64 in the private assets repository."
+            exit 1
+          fi
+
+      - name: Prepare Flatpak
+        run: |
+          flatpak --user remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak --user install -y flathub org.freedesktop.Sdk//${{ env.FREEDESKTOP_VERSION }}
+          flatpak --user install -y flathub org.freedesktop.Sdk.Extension.llvm${{ env.LLVM_VERSION }}//${{ env.FREEDESKTOP_VERSION }}
+
+      - name: Build MarioKart64Recomp
+        run: |-
+          export CCACHE_DIR=/tmp/ccache
+          git config --global protocol.file.allow always
+          make -C patches CC=clang LD=ld.lld
+          flatpak-builder --user --force-clean --install-deps-from=flathub --repo=repo --ccache builddir ./flatpak/${{ env.FLATPAK_ID }}.json
+          flatpak build-bundle repo ./${{ env.FLATPAK_ID }}.flatpak ${{ env.FLATPAK_ID }} --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MarioKart64Recompiled-Flatpak-X64-${{ matrix.type }}
+          path: ./${{ env.FLATPAK_ID }}.flatpak
+  build-linux-arm64:
+    runs-on: ubuntu-22.04-arm
+    strategy:
+      matrix:
+        type: ${{ inputs.release_only && fromJSON('["Release"]') || fromJSON('["Debug", "Release"]') }}
+        os: [ ubuntu-22.04 ]
+    name: ubuntu-22.04 (arm64, ${{ matrix.type }}, Native, AppImage)
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
+          submodules: recursive
+      - name: ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ${{ matrix.os }}-z64re-ccache-${{ matrix.type }}-arm64-${{ inputs.N64RECOMP_COMMIT }}
+      - name: Install Linux Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libsdl2-dev libgtk-3-dev lld llvm clang-15 libfuse2
+
+          # Install SDL2
+          echo ::group::install SDL2
+
+          # Enable ccache
+          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+
+          wget https://github.com/libsdl-org/SDL/releases/download/release-${{ inputs.SDL2_VERSION }}/SDL2-${{ inputs.SDL2_VERSION }}.tar.gz
+          tar -xzf SDL2-${{ inputs.SDL2_VERSION }}.tar.gz
+          cd SDL2-${{ inputs.SDL2_VERSION }}
+          ./configure
+          make -j 10
+          sudo make install
+          sudo cp -av /usr/local/lib/libSDL* /lib/aarch64-linux-gnu/
+          echo ::endgroup::
+
+      - name: Get extra dependencies
+        uses: actions/checkout@v4
+        with:
+          repository: nvd123-YT/mk64
+          ref: main
+          token: ${{ secrets.MK64_TOKEN }}
+          path: mk64recomp-secret
+      - name: Prepare Build
+        run: |
+          if [ -f "mk64recomp-secret/mk64.us.z64" ]; then
+            cp "mk64recomp-secret/mk64.us.z64" ./mk64.us.z64
+          elif [ -f "mk64recomp-secret/Mario Kart 64 (USA).z64" ]; then
+            cp "mk64recomp-secret/Mario Kart 64 (USA).z64" ./mk64.us.z64
+          else
+            echo "::error::ROM not found. Expected mk64.us.z64 or Mario Kart 64 (USA).z64 in the private assets repository."
+            exit 1
+          fi
+
+      - name: Build N64Recomp & RSPRecomp
+        run: |
+          git clone https://github.com/Mr-Wiseguy/N64Recomp.git --recurse-submodules N64RecompSource
+          cd N64RecompSource
+          git checkout ${{ inputs.N64RECOMP_COMMIT }}
+          git submodule update --init --recursive
+
+          # enable ccache
+          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+
+          # Build N64Recomp & RSPRecomp
+          cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER=g++-11 -DCMAKE_C_COMPILER=gcc-11 -DCMAKE_MAKE_PROGRAM=ninja -G Ninja -S . -B cmake-build
+          cmake --build cmake-build --config Release --target N64RecompCLI -j $(nproc)
+          cmake --build cmake-build --config Release --target RSPRecomp -j $(nproc)
+
+          # Copy N64Recomp & RSPRecomp to root directory
+          cp cmake-build/N64Recomp ..
+          cp cmake-build/RSPRecomp ..
+      - name: Run N64Recomp & RSPRecomp
+        run: |
+          ./N64Recomp us.toml
+          ./RSPRecomp aspMain.us.toml
+
+      - name: Build MarioKart64Recomp
+        run: |-
+          # enable ccache
+          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+
+          cmake -DCMAKE_BUILD_TYPE=${{ matrix.type }} -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER=clang++-15 -DCMAKE_C_COMPILER=clang-15 -DCMAKE_MAKE_PROGRAM=ninja -G Ninja -S . -B cmake-build
+          cmake --build cmake-build --config ${{ matrix.type }} --target MarioKart64Recompiled -j $(nproc)
+      - name: Prepare Archive
+        run: |
+          mv cmake-build/MarioKart64Recompiled MarioKart64Recompiled
+          rm -rf assets/scss
+          tar -czf MarioKart64Recompiled.tar.gz MarioKart64Recompiled assets/ recompcontrollerdb.txt
+      - name: Archive MarioKart64Recomp
+        uses: actions/upload-artifact@v4
+        with:
+          name: MarioKart64Recompiled-${{ runner.os }}-ARM64-${{ matrix.type }}
+          path: MarioKart64Recompiled.tar.gz
+      - name: Build AppImage
+        run: |-
+          ./.github/linux/appimage.sh
+      - name: MarioKart64Recomp AppImage
+        uses: actions/upload-artifact@v4
+        with:
+          name: MarioKart64Recompiled-AppImage-ARM64-${{ matrix.type }}
+          path: MarioKart64Recompiled-*.AppImage
+  build-windows:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        type: ${{ inputs.release_only && fromJSON('["RelWithDebInfo"]') || fromJSON('["Debug", "RelWithDebInfo"]') }}
+    name: windows (${{ matrix.type }})
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
+          submodules: recursive
+      - name: ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ${{ runner.os }}-z64re-ccache-${{ matrix.type }}
+      - name: Install Windows Dependencies
+        run: |
+          choco install ninja
+          Remove-Item -Path "C:\ProgramData\Chocolatey\bin\ccache.exe" -Force -ErrorAction SilentlyContinue
+      - name: Download portable LLVM
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          Invoke-WebRequest -Uri "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.6/clang%2Bllvm-23.1.6-x86_64-pc-windows-msvc.tar.zst" -OutFile "LLVM.tar.zst"
+          $llvmHash = (Get-FileHash "LLVM.tar.zst" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($llvmHash -ne "7623f582089983c1cb51030cf1996514b19464e5669099571b399e8543770155") {
+            throw "LLVM 23.1.6 archive SHA256 verification failed."
+          }
+          New-Item -ItemType Directory -Path portable-llvm > $null
+          7z x LLVM.tar.zst
+          7z x LLVM.tar -oportable-llvm
+      - name: Download MIPS-compatible LLVM 18.1.8
+        shell: powershell
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $mipsInstaller = Join-Path $PWD "LLVM-18.1.8-win64.exe"
+          $mipsInstall = Join-Path $PWD "portable-llvm\LLVM-18.1.8"
+          Invoke-WebRequest -Uri "https://github.com/llvm/llvm-project/releases/download/llvmorg-18.1.8/LLVM-18.1.8-win64.exe" -OutFile $mipsInstaller
+          if ((Get-Item $mipsInstaller).Length -ne 374335885) {
+            throw "LLVM 18.1.8 installer size does not match the official release asset."
+          }
+          New-Item -ItemType Directory -Force -Path $mipsInstall | Out-Null
+          $install = Start-Process -FilePath $mipsInstaller -ArgumentList @('/S', "/D=$mipsInstall") -Wait -PassThru
+          if ($install.ExitCode -ne 0) {
+            throw "LLVM 18.1.8 installer failed with exit code $($install.ExitCode)."
+          }
+          $mipsBin = Join-Path $mipsInstall "bin"
+          $mipsClang = Join-Path $mipsBin "clang.exe"
+          $mipsLld = Join-Path $mipsBin "ld.lld.exe"
+          if (-not (Test-Path $mipsClang) -or -not (Test-Path $mipsLld)) {
+            throw "LLVM 18.1.8 MIPS compiler or linker was not installed."
+          }
+          & $mipsClang --version
+          $probe = "int main(void) { return 0; }"
+          $probe | & $mipsClang -target mips -mips2 -mabi=32 -G0 -mno-abicalls -mno-odd-spreg -mno-check-zero-division -mgpopt -fsyntax-only -x c -
+          if ($LASTEXITCODE -ne 0) {
+            throw "LLVM 18.1.8 failed the required MIPS compiler-option probe."
+          }
+
+      - name: Configure Developer Command Prompt
+        uses: ilammy/msvc-dev-cmd@v1
+      - name: Get extra dependencies
+        uses: actions/checkout@v4
+        with:
+          repository: nvd123-YT/mk64
+          ref: main
+          token: ${{ secrets.MK64_TOKEN }}
+          path: mk64recomp-secret
+      - name: Prepare Build
+        run: |
+          if (Test-Path "mk64recomp-secret\mk64.us.z64") {
+            Copy-Item "mk64recomp-secret\mk64.us.z64" -Destination ".\mk64.us.z64"
+          } elseif (Test-Path "mk64recomp-secret\Mario Kart 64 (USA).z64") {
+            Copy-Item "mk64recomp-secret\Mario Kart 64 (USA).z64" -Destination ".\mk64.us.z64"
+          } else {
+            throw "ROM not found. Expected mk64.us.z64 or Mario Kart 64 (USA).z64 in the private assets repository."
+          }
+
+      - name: Build N64Recomp & RSPRecomp
+        run: |
+          git clone https://github.com/Mr-Wiseguy/N64Recomp.git --recurse-submodules N64RecompSource
+          cd N64RecompSource
+          git checkout ${{ inputs.N64RECOMP_COMMIT }}
+          git submodule update --init --recursive
+
+          # enable ccache
+          set $env:PATH="$env:USERPROFILE/.cargo/bin;$env:PATH"
+          $cpuCores = (Get-CimInstance -ClassName Win32_Processor).NumberOfLogicalProcessors
+
+          cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_MAKE_PROGRAM=ninja -G Ninja -S . -B cmake-build
+          cmake --build cmake-build --config Release --target N64RecompCLI -j $cpuCores
+          cmake --build cmake-build --config Release --target RSPRecomp -j $cpuCores
+
+          # Copy N64Recomp & RSPRecomp to root directory
+          cp cmake-build/N64Recomp.exe ..
+          cp cmake-build/RSPRecomp.exe ..
+      - name: Run N64Recomp & RSPRecomp
+        run: |
+          ./N64Recomp.exe us.toml
+          ./RSPRecomp.exe aspMain.us.toml
+      - name: Build MarioKart64Recomp
+        run: |-
+          # enable ccache
+          set $env:PATH="$env:USERPROFILE/.cargo/bin;$env:PATH"
+          $cpuCores = (Get-CimInstance -ClassName Win32_Processor).NumberOfLogicalProcessors
+
+          # Use Clang 23 for native Windows C/C++ (VS 2026 STL requires Clang 22+).
+          # Use LLVM 18.1.8 only for the project's MIPS patch compiler.
+          $llvmBin = Join-Path $PWD "portable-llvm\clang+llvm-23.1.6-x86_64-pc-windows-msvc\bin"
+          $clangCl = Join-Path $llvmBin "clang-cl.exe"
+          $mipsLlvmBin = Join-Path $PWD "portable-llvm\LLVM-18.1.8\bin"
+          $mipsClang = Join-Path $mipsLlvmBin "clang.exe"
+          $mipsLld = Join-Path $mipsLlvmBin "ld.lld.exe"
+          if (-not (Test-Path $clangCl)) {
+            throw "Pinned LLVM 23 clang-cl was not found at $clangCl"
+          }
+          if (-not (Test-Path $mipsClang) -or -not (Test-Path $mipsLld)) {
+            throw "LLVM 18.1.8 MIPS compiler/linker was not found."
+          }
+
+          if ([string]::IsNullOrWhiteSpace($env:VCToolsInstallDir)) {
+            throw "VCToolsInstallDir was not set by the Visual Studio developer environment."
+          }
+          $vsLink = Join-Path $env:VCToolsInstallDir "bin\Hostx64\x64\link.exe"
+          $sdkVersion = $env:WindowsSDKVersion.TrimEnd('\')
+          $sdkBin = Join-Path $env:WindowsSdkDir "bin\$sdkVersion\x64"
+          $manifestTool = Join-Path $sdkBin "mt.exe"
+          $resourceCompiler = Join-Path $sdkBin "rc.exe"
+          foreach ($tool in @($vsLink, $manifestTool, $resourceCompiler)) {
+            if (-not (Test-Path $tool)) {
+              throw "Required Microsoft build tool was not found: $tool"
+            }
+          }
+
+          $env:PATH = "$llvmBin;$sdkBin;$env:PATH"
+          $clangVersion = (& $clangCl --version | Select-Object -First 1)
+          Write-Host "Using compiler: $clangVersion"
+          if ($clangVersion -notmatch 'clang version 23\.1\.6') {
+            throw "Expected Clang 23.1.6, but found: $clangVersion"
+          }
+          Write-Host "Using Microsoft linker: $vsLink"
+          Write-Host "Using Windows SDK manifest tool: $manifestTool"
+
+          # CMake writes compiler paths into CMakeRCCompiler.cmake; use forward
+          # slashes so Windows drive paths do not become invalid CMake escapes.
+          $clangClCMake = $clangCl -replace '\\', '/'
+          $vsLinkCMake = $vsLink -replace '\\', '/'
+          $manifestToolCMake = $manifestTool -replace '\\', '/'
+          $resourceCompilerCMake = $resourceCompiler -replace '\\', '/'
+          $mipsClangCMake = $mipsClang -replace '\\', '/'
+          $mipsLldCMake = $mipsLld -replace '\\', '/'
+
+          cmake -DCMAKE_BUILD_TYPE=${{ matrix.type }} -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache "-DCMAKE_CXX_COMPILER=$clangClCMake" "-DCMAKE_C_COMPILER=$clangClCMake" "-DCMAKE_LINKER=$vsLinkCMake" "-DCMAKE_MT=$manifestToolCMake" "-DCMAKE_RC_COMPILER:FILEPATH=$resourceCompilerCMake" -DCMAKE_MAKE_PROGRAM=ninja "-DPATCHES_C_COMPILER=$mipsClangCMake" "-DPATCHES_LD=$mipsLldCMake" -G Ninja -S . -B cmake-build -DCMAKE_CXX_FLAGS="-Xclang -fexceptions -Xclang -fcxx-exceptions -DFMT_USE_CONSTEVAL=0"
+          cmake --build cmake-build --config ${{ matrix.type }} --target MarioKart64Recompiled -j $cpuCores
+        env:
+          SDL2_VERSION: ${{ inputs.SDL2_VERSION }}
+      - name: Prepare Archive
+        run: |
+          Move-Item -Path "cmake-build/MarioKart64Recompiled.exe" -Destination "MarioKart64Recompiled.exe"
+          Move-Item -Path "cmake-build/dxcompiler.dll" -Destination "dxcompiler.dll"
+          Move-Item -Path "cmake-build/dxil.dll" -Destination "dxil.dll"
+          Move-Item -Path "cmake-build/SDL2.dll" -Destination "SDL2.dll"
+          Move-Item -Path "cmake-build/MarioKart64Recompiled.pdb" -Destination "MarioKart64Recompiled.pdb"
+          Remove-Item -Path "assets/scss" -Recurse -Force
+      - name: Archive MarioKart64Recomp
+        uses: actions/upload-artifact@v4
+        with:
+          name: MarioKart64Recompiled-${{ runner.os }}-${{ matrix.type }}
+          path: |
+            MarioKart64Recompiled.exe
+            dxcompiler.dll
+            dxil.dll
+            SDL2.dll
+            assets/
+            recompcontrollerdb.txt
+      - name: Archive Debug Files
+        uses: actions/upload-artifact@v4
+        with:
+          name: MarioKart64Recompiled-PDB-${{ matrix.type }}
+          path: |
+            MarioKart64Recompiled.pdb
+  build-macos:
+    runs-on: macos-15
+    strategy:
+      matrix:
+        type: ${{ inputs.release_only && fromJSON('["Release"]') || fromJSON('["Debug", "Release"]') }}
+    name: macos-15 (universal x64 + arm64, ${{ matrix.type }})
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
+          submodules: recursive
+      - name: ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ${{ runner.os }}-z64re-ccache-${{ matrix.type }}
+      - name: Homebrew Setup
+        run: |
+          brew install ninja
+          brew uninstall --ignore-dependencies libpng freetype
+      - name: MacPorts Setup
+        uses: melusina-org/setup-macports@v1
+        id: 'macports'
+        with:
+          parameters: '.github/macos/macports.yaml'
+
+      - name: Get extra dependencies
+        uses: actions/checkout@v4
+        with:
+          repository: nvd123-YT/mk64
+          ref: main
+          token: ${{ secrets.MK64_TOKEN }}
+          path: mk64recomp-secret
+      - name: Prepare Build
+        run: |
+          if [ -f "mk64recomp-secret/mk64.us.z64" ]; then
+            cp "mk64recomp-secret/mk64.us.z64" ./mk64.us.z64
+          elif [ -f "mk64recomp-secret/Mario Kart 64 (USA).z64" ]; then
+            cp "mk64recomp-secret/Mario Kart 64 (USA).z64" ./mk64.us.z64
+          else
+            echo "::error::ROM not found. Expected mk64.us.z64 or Mario Kart 64 (USA).z64 in the private assets repository."
+            exit 1
+          fi
+
+      - name: Build N64Recomp & RSPRecomp
+        run: |
+          git clone https://github.com/Mr-Wiseguy/N64Recomp.git --recurse-submodules N64RecompSource
+          cd N64RecompSource
+          git checkout ${{ inputs.N64RECOMP_COMMIT }}
+          git submodule update --init --recursive
+          
+          # enable ccache
+          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          
+          # Build N64Recomp & RSPRecomp
+          cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_MAKE_PROGRAM=ninja -G Ninja -S . -B cmake-build
+          cmake --build cmake-build --config Release --target N64Recomp -j $(sysctl -n hw.ncpu)
+          cmake --build cmake-build --config Release --target RSPRecomp -j $(sysctl -n hw.ncpu)
+          
+          # Copy N64Recomp & RSPRecomp to root directory
+          cp cmake-build/N64Recomp ..
+          cp cmake-build/RSPRecomp ..
+      - name: Run N64Recomp & RSPRecomp
+        run: |
+          ./N64Recomp us.toml
+          ./RSPRecomp aspMain.us.toml
+      - name: Build MarioKart64Recomp
+        run: |-
+          # enable ccache
+          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
+          
+          cmake -DCMAKE_BUILD_TYPE=${{ matrix.type }} -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_MAKE_PROGRAM=ninja -G Ninja -S . -B cmake-build \
+          -DPATCHES_LD=/opt/local/bin/ld.lld-mp-18 -DCMAKE_AR=/opt/local/bin/llvm-ar-mp-18 -DPATCHES_C_COMPILER=/opt/local/bin/clang-mp-18 \
+          -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64"
+          cmake --build cmake-build --config ${{ matrix.type }} --target MarioKart64Recompiled -j $(sysctl -n hw.ncpu)
+      - name: Prepare Archive
+        run: |
+          mv cmake-build/MarioKart64Recompiled.app MarioKart64Recompiled.app
+          zip -r -y MarioKart64Recompiled.zip MarioKart64Recompiled.app
+          hdiutil create -volname "Mario Kart 64 Recompiled" -srcfolder MarioKart64Recompiled.app -ov -format UDZO MarioKart64Recompiled.dmg
+      - name: Archive MarioKart64Recomp
+        uses: actions/upload-artifact@v4
+        with:
+          name: MarioKart64Recompiled-${{ runner.os }}-${{ matrix.type }}
+          path: |
+            MarioKart64Recompiled.zip
+            MarioKart64Recompiled.dmg
+ -Quiet)) {
+            throw "fmt consteval override guard was not applied."
+          }
+          Write-Host "fmt compile-time format parser will be disabled via FMT_USE_CONSTEVAL=0."
+
       - name: Build MarioKart64Recomp
         run: |-
           # enable ccache
