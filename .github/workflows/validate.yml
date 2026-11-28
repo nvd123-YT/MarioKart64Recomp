@@ -67,7 +67,15 @@ jobs:
           token: ${{ secrets.MK64_TOKEN }}
           path: mk64recomp-secret
       - name: Prepare Build
-        run: cp -r mk64recomp-secret/mk64.us.z64 ./
+        run: |
+          if [ -f "mk64recomp-secret/mk64.us.z64" ]; then
+            cp "mk64recomp-secret/mk64.us.z64" ./mk64.us.z64
+          elif [ -f "mk64recomp-secret/Mario Kart 64 (USA).z64" ]; then
+            cp "mk64recomp-secret/Mario Kart 64 (USA).z64" ./mk64.us.z64
+          else
+            echo "::error::ROM not found. Expected mk64.us.z64 or Mario Kart 64 (USA).z64 in the private assets repository."
+            exit 1
+          fi
 
       - name: Build N64Recomp & RSPRecomp
         run: |
@@ -150,7 +158,15 @@ jobs:
           token: ${{ secrets.MK64_TOKEN }}
           path: mk64recomp-secret
       - name: Prepare Build
-        run: cp -r mk64recomp-secret/mk64.us.z64 ./
+        run: |
+          if [ -f "mk64recomp-secret/mk64.us.z64" ]; then
+            cp "mk64recomp-secret/mk64.us.z64" ./mk64.us.z64
+          elif [ -f "mk64recomp-secret/Mario Kart 64 (USA).z64" ]; then
+            cp "mk64recomp-secret/Mario Kart 64 (USA).z64" ./mk64.us.z64
+          else
+            echo "::error::ROM not found. Expected mk64.us.z64 or Mario Kart 64 (USA).z64 in the private assets repository."
+            exit 1
+          fi
 
       - name: Prepare Flatpak
         run: |
@@ -215,7 +231,15 @@ jobs:
           token: ${{ secrets.MK64_TOKEN }}
           path: mk64recomp-secret
       - name: Prepare Build
-        run: cp -r mk64recomp-secret/mk64.us.z64 ./
+        run: |
+          if [ -f "mk64recomp-secret/mk64.us.z64" ]; then
+            cp "mk64recomp-secret/mk64.us.z64" ./mk64.us.z64
+          elif [ -f "mk64recomp-secret/Mario Kart 64 (USA).z64" ]; then
+            cp "mk64recomp-secret/Mario Kart 64 (USA).z64" ./mk64.us.z64
+          else
+            echo "::error::ROM not found. Expected mk64.us.z64 or Mario Kart 64 (USA).z64 in the private assets repository."
+            exit 1
+          fi
 
       - name: Build N64Recomp & RSPRecomp
         run: |
@@ -301,7 +325,14 @@ jobs:
           token: ${{ secrets.MK64_TOKEN }}
           path: mk64recomp-secret
       - name: Prepare Build
-        run: copy .\mk64recomp-secret\mk64.us.z64 .\
+        run: |
+          if (Test-Path "mk64recomp-secret\mk64.us.z64") {
+            Copy-Item "mk64recomp-secret\mk64.us.z64" -Destination ".\mk64.us.z64"
+          } elseif (Test-Path "mk64recomp-secret\Mario Kart 64 (USA).z64") {
+            Copy-Item "mk64recomp-secret\Mario Kart 64 (USA).z64" -Destination ".\mk64.us.z64"
+          } else {
+            throw "ROM not found. Expected mk64.us.z64 or Mario Kart 64 (USA).z64 in the private assets repository."
+          }
 
       - name: Build N64Recomp & RSPRecomp
         run: |
@@ -396,7 +427,15 @@ jobs:
           token: ${{ secrets.MK64_TOKEN }}
           path: mk64recomp-secret
       - name: Prepare Build
-        run: cp -r mk64recomp-secret/mk64.us.z64 ./
+        run: |
+          if [ -f "mk64recomp-secret/mk64.us.z64" ]; then
+            cp "mk64recomp-secret/mk64.us.z64" ./mk64.us.z64
+          elif [ -f "mk64recomp-secret/Mario Kart 64 (USA).z64" ]; then
+            cp "mk64recomp-secret/Mario Kart 64 (USA).z64" ./mk64.us.z64
+          else
+            echo "::error::ROM not found. Expected mk64.us.z64 or Mario Kart 64 (USA).z64 in the private assets repository."
+            exit 1
+          fi
 
       - name: Build N64Recomp & RSPRecomp
         run: |
