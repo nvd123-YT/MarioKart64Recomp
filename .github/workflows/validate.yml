@@ -99,108 +99,6 @@ jobs:
           ./N64Recomp us.toml
           ./RSPRecomp aspMain.us.toml
 
-      - name: Patch fmt consteval compatibility for Clang on Windows
-        shell: powershell
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $header = Join-Path $PWD "lib\N64ModernRuntime\N64Recomp\lib\fmt\include\fmt\base.h"
-          if (-not (Test-Path $header)) {
-            throw "Expected bundled fmt base.h was not found: $header"
-          }
-          $content = Get-Content -LiteralPath $header -Raw
-          $startMarker = "// Detect consteval, C++20 constexpr extensions and std::is_constant_evaluated."
-          $ifMarker = "#if !defined(__cpp_lib_is_constant_evaluated)"
-          if ($content.Contains("#ifndef FMT_USE_CONSTEVAL")) {
-            Write-Host "fmt already supports the FMT_USE_CONSTEVAL override."
-          } else {
-            $startIndex = $content.IndexOf($startMarker)
-            $ifIndex = $content.IndexOf($ifMarker, $startIndex)
-            if ($startIndex -lt 0 -or $ifIndex -lt 0) {
-              throw "Could not locate fmt consteval feature detection block."
-            }
-            $newline = if ($content.Contains("`r`n")) { "`r`n" } else { "`n" }
-            $content = $content.Insert($startIndex, "#ifndef FMT_USE_CONSTEVAL$newline")
-            $endIndex = $content.IndexOf("#if FMT_USE_CONSTEVAL", $ifIndex + "#ifndef FMT_USE_CONSTEVAL".Length)
-            if ($endIndex -lt 0) {
-              throw "Could not locate end of fmt consteval feature detection block."
-            }
-            $content = $content.Insert($endIndex, "#endif // FMT_USE_CONSTEVAL override$newline")
-            Set-Content -LiteralPath $header -Value $content -NoNewline
-          }
-          if (-not (Select-String -LiteralPath $header -Pattern '^#ifndef FMT_USE_CONSTEVAL
-          # enable ccache
-          export PATH="/usr/lib/ccache:/usr/local/opt/ccache/libexec:$PATH"
-          
-          cmake -DCMAKE_BUILD_TYPE=${{ matrix.type }} -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER=clang++-15 -DCMAKE_C_COMPILER=clang-15 -DCMAKE_MAKE_PROGRAM=ninja -G Ninja -S . -B cmake-build
-          cmake --build cmake-build --config ${{ matrix.type }} --target MarioKart64Recompiled -j $(nproc)
-      - name: Prepare Archive
-        run: |
-          mv cmake-build/MarioKart64Recompiled MarioKart64Recompiled
-          rm -rf assets/scss
-          tar -czf MarioKart64Recompiled.tar.gz MarioKart64Recompiled assets/ recompcontrollerdb.txt
-      - name: Archive MarioKart64Recomp
-        uses: actions/upload-artifact@v4
-        with:
-          name: MarioKart64Recompiled-${{ runner.os }}-X64-${{ matrix.type }}
-          path: MarioKart64Recompiled.tar.gz
-      - name: Build AppImage
-        run: |-
-          ./.github/linux/appimage.sh 
-      - name: MarioKart64Recomp AppImage
-        uses: actions/upload-artifact@v4
-        with:
-          name: MarioKart64Recompiled-AppImage-X64-${{ matrix.type }}
-          path: MarioKart64Recompiled-*.AppImage
-  build-linux-flatpak:
-    runs-on: ubuntu-latest
-    env:
-      FLATPAK_ID: io.github.mariokart64recomp.mariokart64recomp
-      FREEDESKTOP_VERSION: 23.08
-      LLVM_VERSION: 18
-    strategy:
-      matrix:
-        type: ${{ inputs.release_only && fromJSON('["Release"]') || fromJSON('["Debug", "Release"]') }}
-        os: [ ubuntu-latest ]
-    name: ${{ matrix.os }} (x64, ${{ matrix.type }}, Flatpak)
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.ref }}
-          submodules: recursive
-      - name: ccache
-        uses: hendrikmuhs/ccache-action@v1.2
-        with:
-          key: ${{ matrix.os }}-z64re-ccache-${{ matrix.type }}-x64-${{ inputs.N64RECOMP_COMMIT }}
-      - name: Install Linux Dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y flatpak-builder ccache lld
-
-      - name: Get extra dependencies
-        uses: actions/checkout@v4
-        with:
-          repository: nvd123-YT/mk64
-          ref: main
-          token: ${{ secrets.MK64_TOKEN }}
-          path: mk64recomp-secret
-      - name: Prepare Build
-        run: |
-          if [ -f "mk64recomp-secret/mk64.us.z64" ]; then
-            cp "mk64recomp-secret/mk64.us.z64" ./mk64.us.z64
-          elif [ -f "mk64recomp-secret/Mario Kart 64 (USA).z64" ]; then
-            cp "mk64recomp-secret/Mario Kart 64 (USA).z64" ./mk64.us.z64
-          else
-            echo "::error::ROM not found. Expected mk64.us.z64 or Mario Kart 64 (USA).z64 in the private assets repository."
-            exit 1
-          fi
-
-      - name: Prepare Flatpak
-        run: |
-          flatpak --user remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-          flatpak --user install -y flathub org.freedesktop.Sdk//${{ env.FREEDESKTOP_VERSION }}
-          flatpak --user install -y flathub org.freedesktop.Sdk.Extension.llvm${{ env.LLVM_VERSION }}//${{ env.FREEDESKTOP_VERSION }}
-
       - name: Build MarioKart64Recomp
         run: |-
           export CCACHE_DIR=/tmp/ccache
@@ -417,6 +315,37 @@ jobs:
         run: |
           ./N64Recomp.exe us.toml
           ./RSPRecomp.exe aspMain.us.toml
+
+      - name: Patch fmt consteval compatibility for Clang on Windows
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $header = Join-Path $PWD "lib\N64ModernRuntime\N64Recomp\lib\fmt\include\fmt\base.h"
+          if (-not (Test-Path $header)) {
+            throw "Expected bundled fmt base.h was not found: $header"
+          }
+          $content = Get-Content -LiteralPath $header -Raw
+          if (-not $content.Contains("#ifndef FMT_USE_CONSTEVAL")) {
+            $startMarker = "// Detect consteval, C++20 constexpr extensions and std::is_constant_evaluated."
+            $ifMarker = "#if !defined(__cpp_lib_is_constant_evaluated)"
+            $startIndex = $content.IndexOf($startMarker)
+            $ifIndex = $content.IndexOf($ifMarker, $startIndex)
+            if ($startIndex -lt 0 -or $ifIndex -lt 0) {
+              throw "Could not locate fmt consteval feature detection block."
+            }
+            $newline = if ($content.Contains("`r`n")) { "`r`n" } else { "`n" }
+            $content = $content.Insert($startIndex, "#ifndef FMT_USE_CONSTEVAL$newline")
+            $endIndex = $content.IndexOf("#if FMT_USE_CONSTEVAL", $startIndex)
+            if ($endIndex -lt 0) {
+              throw "Could not locate end of fmt consteval feature detection block."
+            }
+            $content = $content.Insert($endIndex, "#endif // allow FMT_USE_CONSTEVAL override$newline")
+            [System.IO.File]::WriteAllText($header, $content, (New-Object System.Text.UTF8Encoding($false)))
+          }
+          if (-not (Get-Content -LiteralPath $header -Raw).Contains("#ifndef FMT_USE_CONSTEVAL")) {
+            throw "fmt consteval override guard was not applied."
+          }
+          Write-Host "fmt compile-time validation disabled through FMT_USE_CONSTEVAL=0."
       - name: Build MarioKart64Recomp
         run: |-
           # enable ccache
