@@ -1,7 +1,7 @@
 # MarioKart 64: Recompiled
 MarioKart 64: Recompiled is a project that uses [N64: Recompiled](https://github.com/Mr-Wiseguy/N64Recomp) to **statically recompile** MarioKart 64 into a native port with many new features and enhancements. This project uses [RT64](https://github.com/rt64/rt64) as the rendering engine to provide some of these enhancements.
 
-### [Download the latest release here](https://gitlab.com/sonicdcer/MarioKart64Recomp/-/releases).
+### [Download the latest release here](https://github.com/nvd123-YT/MarioKart64Recomp/releases/latest).
 
 Join the [N64: Recompiled Community Discord](https://discord.gg/AWZThJ4dPf) to discuss this and other N64: Recompiled projects!
 
@@ -17,6 +17,7 @@ Join the [N64: Recompiled Community Discord](https://discord.gg/AWZThJ4dPf) to d
   * [Easy-to-Use Menus](#easy-to-use-menus)
   * [High Framerate Support](#high-framerate-support)
   * [Widescreen and Ultrawide Support](#widescreen-and-ultrawide-support)
+  * [Four-Player Local Multiplayer](#four-player-local-multiplayer)
   * [Low Input Lag](#low-input-lag)
   * [Linux and Steam Deck Support](#linux-and-steam-deck-support)
 * [Planned Features](#planned-features)
@@ -65,6 +66,9 @@ If you're interested in making mods for this project, check out [the mod templat
 #### Additional Control Options
 Customize your experience by setting your stick deadzone to your liking, as well as adjusting the X and Y axis inversion for aiming.
 
+#### Four-Player Local Multiplayer
+Connect up to four game controllers for local multiplayer. Controllers are assigned to the first available N64 player port when connected, each player receives input only from their own controller, and rumble is sent only to the controller that requested it. Player 1 can also use the keyboard alongside the first controller.
+
 #### Low Input Lag
 This project has been optimized to have as little input lag as possible, making the game feel more responsive than ever!
 
@@ -107,7 +111,7 @@ If you want to play a modded ROM or in another language, note that support for m
 * Overlays such as MSI Afterburner and other software such as Wallpaper Engine can cause performance issues with this project that prevent the game from rendering correctly. Disabling such software is recommended.
 
 ## Building
-Building is not required to play this project, as prebuilt binaries (which do not contain game assets) can be found in the [Releases](https://github.com/sonicdcer/MarioKart64Recomp/releases/latest) section. Instructions on how to build this project can be found in the [BUILDING.md](BUILDING.md) file.
+Building is not required to play this project, as prebuilt binaries (which do not contain game assets) can be found in this fork's [GitHub Releases](https://github.com/nvd123-YT/MarioKart64Recomp/releases/latest) section. Instructions on how to build this project can be found in the [BUILDING.md](BUILDING.md) file.
 
 ## Libraries Used and Projects Referenced
 * [RT64](https://github.com/rt64/rt64) for the project's rendering engine

@@ -72,8 +72,12 @@ namespace recomp {
     void poll_inputs();
     float get_input_analog(const InputField& field);
     float get_input_analog(const std::span<const recomp::InputField> fields);
+    float get_input_analog(const InputField& field, int controller_num);
+    float get_input_analog(const std::span<const recomp::InputField> fields, int controller_num);
     bool get_input_digital(const InputField& field);
     bool get_input_digital(const std::span<const recomp::InputField> fields);
+    bool get_input_digital(const InputField& field, int controller_num);
+    bool get_input_digital(const std::span<const recomp::InputField> fields, int controller_num);
     void get_gyro_deltas(float* x, float* y);
     void get_mouse_deltas(float* x, float* y);
     void get_right_analog(float* x, float* y);
@@ -159,7 +163,9 @@ namespace recomp {
     InputField& get_input_binding(GameInput input, size_t binding_index, InputDevice device);
     void set_input_binding(GameInput input, size_t binding_index, InputDevice device, InputField value);
 
+    inline constexpr int n64_controller_count = 4;
     bool get_n64_input(int controller_num, uint16_t* buttons_out, float* x_out, float* y_out);
+    bool is_controller_connected(int controller_num);
     void set_rumble(int controller_num, bool);
     void update_rumble();
     void handle_events();

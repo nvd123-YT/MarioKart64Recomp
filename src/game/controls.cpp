@@ -79,33 +79,47 @@ bool recomp::get_n64_input(int controller_num, uint16_t* buttons_out, float* x_o
     uint16_t cur_buttons = 0;
     float cur_x = 0.0f;
     float cur_y = 0.0f;
-    
-    if (controller_num != 0) {
+
+    if (controller_num < 0 || controller_num >= recomp::n64_controller_count) {
+        return false;
+    }
+
+    // Without a physical pad, port 1 remains available for keyboard controls.
+    if (controller_num > 0 && !recomp::is_controller_connected(controller_num)) {
         return false;
     }
 
     if (!recomp::game_input_disabled()) {
         for (size_t i = 0; i < n64_button_values.size(); i++) {
-            size_t input_index = (size_t)GameInput::N64_BUTTON_START + i;
-            cur_buttons |= recomp::get_input_digital(keyboard_input_mappings[input_index]) ? n64_button_values[i] : 0;
-            cur_buttons |= recomp::get_input_digital(controller_input_mappings[input_index]) ? n64_button_values[i] : 0;
+            const size_t input_index = static_cast<size_t>(GameInput::N64_BUTTON_START) + i;
+            if (controller_num == 0) {
+                cur_buttons |= recomp::get_input_digital(keyboard_input_mappings[input_index])
+                    ? n64_button_values[i] : 0;
+            }
+            cur_buttons |= recomp::get_input_digital(controller_input_mappings[input_index], controller_num)
+                ? n64_button_values[i] : 0;
         }
 
-        float joystick_deadzone = recomp::get_joystick_deadzone() / 100.0f;
+        const float joystick_x =
+            recomp::get_input_analog(controller_input_mappings[static_cast<size_t>(GameInput::X_AXIS_POS)], controller_num) -
+            recomp::get_input_analog(controller_input_mappings[static_cast<size_t>(GameInput::X_AXIS_NEG)], controller_num);
+        const float joystick_y =
+            recomp::get_input_analog(controller_input_mappings[static_cast<size_t>(GameInput::Y_AXIS_POS)], controller_num) -
+            recomp::get_input_analog(controller_input_mappings[static_cast<size_t>(GameInput::Y_AXIS_NEG)], controller_num);
 
-        float joystick_x = recomp::get_input_analog(controller_input_mappings[(size_t)GameInput::X_AXIS_POS])
-                        - recomp::get_input_analog(controller_input_mappings[(size_t)GameInput::X_AXIS_NEG]);
+        float processed_joystick_x = 0.0f;
+        float processed_joystick_y = 0.0f;
+        recomp::apply_joystick_deadzone(joystick_x, joystick_y, &processed_joystick_x, &processed_joystick_y);
 
-        float joystick_y = recomp::get_input_analog(controller_input_mappings[(size_t)GameInput::Y_AXIS_POS])
-                        - recomp::get_input_analog(controller_input_mappings[(size_t)GameInput::Y_AXIS_NEG]);
+        cur_x = processed_joystick_x;
+        cur_y = processed_joystick_y;
 
-        recomp::apply_joystick_deadzone(joystick_x, joystick_y, &joystick_x, &joystick_y);
-
-        cur_x = recomp::get_input_analog(keyboard_input_mappings[(size_t)GameInput::X_AXIS_POS])
-                - recomp::get_input_analog(keyboard_input_mappings[(size_t)GameInput::X_AXIS_NEG]) + joystick_x;
-
-        cur_y = recomp::get_input_analog(keyboard_input_mappings[(size_t)GameInput::Y_AXIS_POS])
-                - recomp::get_input_analog(keyboard_input_mappings[(size_t)GameInput::Y_AXIS_NEG]) + joystick_y;
+        if (controller_num == 0) {
+            cur_x += recomp::get_input_analog(keyboard_input_mappings[static_cast<size_t>(GameInput::X_AXIS_POS)]) -
+                     recomp::get_input_analog(keyboard_input_mappings[static_cast<size_t>(GameInput::X_AXIS_NEG)]);
+            cur_y += recomp::get_input_analog(keyboard_input_mappings[static_cast<size_t>(GameInput::Y_AXIS_POS)]) -
+                     recomp::get_input_analog(keyboard_input_mappings[static_cast<size_t>(GameInput::Y_AXIS_NEG)]);
+        }
     }
 
     *buttons_out = cur_buttons;

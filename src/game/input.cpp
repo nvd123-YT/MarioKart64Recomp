@@ -17,6 +17,7 @@ struct ControllerState {
     std::array<float, 3> latest_accelerometer;
     GamepadMotion motion;
     uint32_t prev_gyro_timestamp;
+    int player_index = -1;
     ControllerState() : controller{}, latest_accelerometer{}, motion{}, prev_gyro_timestamp{} {
         motion.Reset();
         motion.SetCalibrationMode(GamepadMotionHelpers::CalibrationMode::Stillness | GamepadMotionHelpers::CalibrationMode::SensorFusion);
@@ -30,6 +31,7 @@ static struct {
     std::atomic_int32_t mouse_wheel_pos = 0;
     std::mutex cur_controllers_mutex;
     std::vector<SDL_GameController*> cur_controllers{};
+    std::array<SDL_GameController*, recomp::n64_controller_count> player_controllers{};
     std::unordered_map<SDL_JoystickID, ControllerState> controller_states;
     
     std::array<float, 2> rotation_delta{};
@@ -38,8 +40,8 @@ static struct {
     std::array<float, 2> pending_rotation_delta{};
     std::array<float, 2> pending_mouse_delta{};
 
-    float cur_rumble;
-    bool rumble_active;
+    std::array<float, recomp::n64_controller_count> cur_rumble{};
+    std::array<bool, recomp::n64_controller_count> rumble_active{};
 } InputState;
 
 static struct {
@@ -137,8 +139,36 @@ bool sdl_event_filter(void* userdata, SDL_Event* event) {
             printf("Controller added: %d\n", controller_event->which);
             if (controller != nullptr) {
                 printf("  Instance ID: %d\n", SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller)));
-                ControllerState& state = InputState.controller_states[SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller))];
+                const SDL_JoystickID instance_id = SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller));
+                ControllerState& state = InputState.controller_states[instance_id];
                 state.controller = controller;
+
+                // Keep an explicit, stable N64 player assignment. A controller keeps its
+                // port when another controller disconnects; newly connected pads take the
+                // lowest free port.
+                std::array<bool, recomp::n64_controller_count> occupied_ports{};
+                for (const auto& [existing_id, existing_state] : InputState.controller_states) {
+                    if (existing_id != instance_id &&
+                        existing_state.player_index >= 0 &&
+                        existing_state.player_index < recomp::n64_controller_count) {
+                        occupied_ports[existing_state.player_index] = true;
+                    }
+                }
+
+                state.player_index = -1;
+                for (int port = 0; port < recomp::n64_controller_count; ++port) {
+                    if (!occupied_ports[port]) {
+                        state.player_index = port;
+                        SDL_GameControllerSetPlayerIndex(controller, port);
+                        InputState.cur_rumble[port] = 0.0f;
+                        InputState.rumble_active[port] = false;
+                        break;
+                    }
+                }
+
+                if (state.player_index < 0) {
+                    SDL_GameControllerSetPlayerIndex(controller, -1);
+                }
 
                 if (SDL_GameControllerHasSensor(controller, SDL_SensorType::SDL_SENSOR_GYRO) && SDL_GameControllerHasSensor(controller, SDL_SensorType::SDL_SENSOR_ACCEL)) {
                     SDL_GameControllerSetSensorEnabled(controller, SDL_SensorType::SDL_SENSOR_GYRO, SDL_TRUE);
@@ -151,7 +181,18 @@ bool sdl_event_filter(void* userdata, SDL_Event* event) {
         {
             SDL_ControllerDeviceEvent* controller_event = &event->cdevice;
             printf("Controller removed: %d\n", controller_event->which);
-            InputState.controller_states.erase(controller_event->which);
+            auto state_it = InputState.controller_states.find(controller_event->which);
+            if (state_it != InputState.controller_states.end()) {
+                const int player_index = state_it->second.player_index;
+                if (player_index >= 0 && player_index < recomp::n64_controller_count) {
+                    InputState.cur_rumble[player_index] = 0.0f;
+                    InputState.rumble_active[player_index] = false;
+                }
+                if (state_it->second.controller != nullptr) {
+                    SDL_GameControllerClose(state_it->second.controller);
+                }
+                InputState.controller_states.erase(state_it);
+            }
         }
         break;
     case SDL_EventType::SDL_QUIT: {
@@ -474,12 +515,16 @@ void recomp::poll_inputs() {
     {
         std::lock_guard lock{ InputState.cur_controllers_mutex };
         InputState.cur_controllers.clear();
+        InputState.player_controllers.fill(nullptr);
 
         for (const auto& [id, state] : InputState.controller_states) {
             (void)id; // Avoid unused variable warning.
             SDL_GameController* controller = state.controller;
             if (controller != nullptr) {
                 InputState.cur_controllers.push_back(controller);
+                if (state.player_index >= 0 && state.player_index < recomp::n64_controller_count) {
+                    InputState.player_controllers[state.player_index] = controller;
+                }
             }
         }
     }
@@ -514,19 +559,29 @@ void recomp::poll_inputs() {
     #endif
 }
 
+bool recomp::is_controller_connected(int controller_num) {
+    if (controller_num < 0 || controller_num >= recomp::n64_controller_count) {
+        return false;
+    }
+
+    std::lock_guard lock{ InputState.cur_controllers_mutex };
+    return InputState.player_controllers[controller_num] != nullptr;
+}
+
 void recomp::set_rumble(int controller_num, bool on) {
-    if (controller_num == 0) {
-        InputState.rumble_active = on;
+    if (controller_num >= 0 && controller_num < recomp::n64_controller_count) {
+        InputState.rumble_active[controller_num] = on;
     }
 }
 
 ultramodern::input::connected_device_info_t recomp::get_connected_device_info(int controller_num) {
-    switch (controller_num) {
-        case 0:
-            return ultramodern::input::connected_device_info_t {
-                .connected_device = ultramodern::input::Device::Controller,
-                .connected_pak = ultramodern::input::Pak::RumblePak,
-            };
+    // Preserve port 1's virtual controller so keyboard-only play continues to work.
+    // Additional ports are exposed only while a physical controller is assigned there.
+    if (controller_num == 0 || recomp::is_controller_connected(controller_num)) {
+        return ultramodern::input::connected_device_info_t {
+            .connected_device = ultramodern::input::Device::Controller,
+            .connected_pak = ultramodern::input::Pak::RumblePak,
+        };
     }
 
     return ultramodern::input::connected_device_info_t {
@@ -542,24 +597,32 @@ static float smoothstep(float from, float to, float amount) {
 
 // Update rumble to attempt to mimic the way n64 rumble ramps up and falls off
 void recomp::update_rumble() {
-    // Note: values are not accurate! just approximations based on feel
-    if (InputState.rumble_active) {
-        InputState.cur_rumble += 0.17f;
-        if (InputState.cur_rumble > 1) InputState.cur_rumble = 1;
-    } else {
-        InputState.cur_rumble *= 0.92f;
-        InputState.cur_rumble -= 0.01f;
-        if (InputState.cur_rumble < 0) InputState.cur_rumble = 0;
-    }
-    float smooth_rumble = smoothstep(0, 1, InputState.cur_rumble);
+    // Keep each N64 port's rumble state independent so player input never shakes
+    // every connected controller at once.
+    std::lock_guard lock{ InputState.cur_controllers_mutex };
+    constexpr uint32_t duration = 1000000; // The game refreshes rumble state continuously.
 
-    uint16_t rumble_strength = smooth_rumble * (recomp::get_rumble_strength() * 0xFFFF / 100);
-    uint32_t duration = 1000000; // Dummy duration value that lasts long enough to matter as the game will reset rumble on its own.
-    {
-        std::lock_guard lock{ InputState.cur_controllers_mutex };
-        for (const auto& controller : InputState.cur_controllers) {
-            SDL_GameControllerRumble(controller, 0, rumble_strength, duration);
+    for (int port = 0; port < recomp::n64_controller_count; ++port) {
+        SDL_GameController* controller = InputState.player_controllers[port];
+        if (controller == nullptr) {
+            continue;
         }
+
+        float& cur_rumble = InputState.cur_rumble[port];
+        if (InputState.rumble_active[port]) {
+            cur_rumble += 0.17f;
+            if (cur_rumble > 1.0f) cur_rumble = 1.0f;
+        } else {
+            cur_rumble *= 0.92f;
+            cur_rumble -= 0.01f;
+            if (cur_rumble < 0.0f) cur_rumble = 0.0f;
+        }
+
+        const float smooth_rumble = smoothstep(0.0f, 1.0f, cur_rumble);
+        const uint16_t rumble_strength = static_cast<uint16_t>(
+            smooth_rumble * (recomp::get_rumble_strength() * 0xFFFF / 100)
+        );
+        SDL_GameControllerRumble(controller, 0, rumble_strength, duration);
     }
 }
 
@@ -609,6 +672,46 @@ float controller_axis_state(int32_t input_id, bool allow_suppression) {
     return false;
 }
 
+bool controller_button_state(int32_t input_id, int controller_num) {
+    if (input_id < 0 || input_id >= SDL_GameControllerButton::SDL_CONTROLLER_BUTTON_MAX ||
+        controller_num < 0 || controller_num >= recomp::n64_controller_count) {
+        return false;
+    }
+
+    std::lock_guard lock{ InputState.cur_controllers_mutex };
+    SDL_GameController* controller = InputState.player_controllers[controller_num];
+    return controller != nullptr &&
+        SDL_GameControllerGetButton(controller, static_cast<SDL_GameControllerButton>(input_id));
+}
+
+float controller_axis_state(int32_t input_id, bool allow_suppression, int controller_num) {
+    if (abs(input_id) - 1 >= SDL_GameControllerAxis::SDL_CONTROLLER_AXIS_MAX ||
+        controller_num < 0 || controller_num >= recomp::n64_controller_count) {
+        return 0.0f;
+    }
+
+    const SDL_GameControllerAxis axis = static_cast<SDL_GameControllerAxis>(abs(input_id) - 1);
+    const bool negative_range = input_id < 0;
+
+    std::lock_guard lock{ InputState.cur_controllers_mutex };
+    SDL_GameController* controller = InputState.player_controllers[controller_num];
+    if (controller == nullptr) {
+        return 0.0f;
+    }
+
+    float value = SDL_GameControllerGetAxis(controller, axis) * (1.0f / 32768.0f);
+    if (negative_range) {
+        value = -value;
+    }
+    if (allow_suppression && right_analog_suppressed.load() &&
+        (axis == SDL_GameControllerAxis::SDL_CONTROLLER_AXIS_RIGHTX ||
+         axis == SDL_GameControllerAxis::SDL_CONTROLLER_AXIS_RIGHTY)) {
+        value = 0.0f;
+    }
+
+    return std::clamp(value, 0.0f, 1.0f);
+}
+
 float recomp::get_input_analog(const recomp::InputField& field) {
     switch ((InputType)field.input_type) {
     case InputType::Keyboard:
@@ -635,6 +738,38 @@ float recomp::get_input_analog(const std::span<const recomp::InputField> fields)
     float ret = 0.0f;
     for (const auto& field : fields) {
         ret += get_input_analog(field);
+    }
+    return std::clamp(ret, 0.0f, 1.0f);
+}
+
+float recomp::get_input_analog(const recomp::InputField& field, int controller_num) {
+    switch ((InputType)field.input_type) {
+    case InputType::Keyboard:
+        if (controller_num != 0) {
+            return 0.0f;
+        }
+        if (InputState.keys && field.input_id >= 0 && field.input_id < InputState.numkeys) {
+            if (should_override_keystate(static_cast<SDL_Scancode>(field.input_id), InputState.keymod)) {
+                return 0.0f;
+            }
+            return InputState.keys[field.input_id] ? 1.0f : 0.0f;
+        }
+        return 0.0f;
+    case InputType::ControllerDigital:
+        return controller_button_state(field.input_id, controller_num) ? 1.0f : 0.0f;
+    case InputType::ControllerAnalog:
+        return controller_axis_state(field.input_id, true, controller_num);
+    case InputType::Mouse:
+    case InputType::None:
+        return 0.0f;
+    }
+    return 0.0f;
+}
+
+float recomp::get_input_analog(const std::span<const recomp::InputField> fields, int controller_num) {
+    float ret = 0.0f;
+    for (const auto& field : fields) {
+        ret += get_input_analog(field, controller_num);
     }
     return std::clamp(ret, 0.0f, 1.0f);
 }
@@ -666,6 +801,38 @@ bool recomp::get_input_digital(const std::span<const recomp::InputField> fields)
     bool ret = 0;
     for (const auto& field : fields) {
         ret |= get_input_digital(field);
+    }
+    return ret;
+}
+
+bool recomp::get_input_digital(const recomp::InputField& field, int controller_num) {
+    switch ((InputType)field.input_type) {
+    case InputType::Keyboard:
+        if (controller_num != 0) {
+            return false;
+        }
+        if (InputState.keys && field.input_id >= 0 && field.input_id < InputState.numkeys) {
+            if (should_override_keystate(static_cast<SDL_Scancode>(field.input_id), InputState.keymod)) {
+                return false;
+            }
+            return InputState.keys[field.input_id] != 0;
+        }
+        return false;
+    case InputType::ControllerDigital:
+        return controller_button_state(field.input_id, controller_num);
+    case InputType::ControllerAnalog:
+        return controller_axis_state(field.input_id, true, controller_num) >= axis_threshold;
+    case InputType::Mouse:
+    case InputType::None:
+        return false;
+    }
+    return false;
+}
+
+bool recomp::get_input_digital(const std::span<const recomp::InputField> fields, int controller_num) {
+    bool ret = false;
+    for (const auto& field : fields) {
+        ret |= get_input_digital(field, controller_num);
     }
     return ret;
 }
