@@ -38,6 +38,7 @@ jobs:
         continue-on-error: true
         with:
           repository: nvd123-YT/mk64
+          ref: main
           token: ${{ secrets.MK64_TOKEN }}
           path: private-rom-assets
           persist-credentials: false
