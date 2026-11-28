@@ -15,8 +15,6 @@ on:
         required: false
         default: false
     secrets:
-      MK64_REPO_WITH_PAT:
-        required: true
       MK64_TOKEN:
         required: true
 concurrency:
@@ -63,7 +61,7 @@ jobs:
       - name: Get extra dependencies
         uses: actions/checkout@v4
         with:
-          repository: ${{ secrets.MK64_REPO_WITH_PAT }}
+          repository: nvd123-YT/mk64
           token: ${{ secrets.MK64_TOKEN }}
           path: mk64recomp-secret
       - name: Prepare Build
@@ -154,7 +152,7 @@ jobs:
       - name: Get extra dependencies
         uses: actions/checkout@v4
         with:
-          repository: ${{ secrets.MK64_REPO_WITH_PAT }}
+          repository: nvd123-YT/mk64
           token: ${{ secrets.MK64_TOKEN }}
           path: mk64recomp-secret
       - name: Prepare Build
@@ -227,7 +225,7 @@ jobs:
       - name: Get extra dependencies
         uses: actions/checkout@v4
         with:
-          repository: ${{ secrets.MK64_REPO_WITH_PAT }}
+          repository: nvd123-YT/mk64
           token: ${{ secrets.MK64_TOKEN }}
           path: mk64recomp-secret
       - name: Prepare Build
@@ -321,7 +319,7 @@ jobs:
       - name: Get extra dependencies
         uses: actions/checkout@v4
         with:
-          repository: ${{ secrets.MK64_REPO_WITH_PAT }}
+          repository: nvd123-YT/mk64
           token: ${{ secrets.MK64_TOKEN }}
           path: mk64recomp-secret
       - name: Prepare Build
@@ -423,7 +421,7 @@ jobs:
       - name: Get extra dependencies
         uses: actions/checkout@v4
         with:
-          repository: ${{ secrets.MK64_REPO_WITH_PAT }}
+          repository: nvd123-YT/mk64
           token: ${{ secrets.MK64_TOKEN }}
           path: mk64recomp-secret
       - name: Prepare Build

@@ -24,14 +24,9 @@ jobs:
       - name: Check required Actions secrets
         shell: bash
         env:
-          MK64_REPO_WITH_PAT: ${{ secrets.MK64_REPO_WITH_PAT }}
           MK64_TOKEN: ${{ secrets.MK64_TOKEN }}
         run: |
           set -euo pipefail
-          if [[ -z "$MK64_REPO_WITH_PAT" ]]; then
-            echo "::error::Add the MK64_REPO_WITH_PAT Actions secret (owner/repository of your private ROM-assets repository)."
-            exit 1
-          fi
           if [[ -z "$MK64_TOKEN" ]]; then
             echo "::error::Add the MK64_TOKEN Actions secret (a token with read access to the private ROM-assets repository)."
             exit 1
@@ -42,7 +37,7 @@ jobs:
         uses: actions/checkout@v4
         continue-on-error: true
         with:
-          repository: ${{ secrets.MK64_REPO_WITH_PAT }}
+          repository: nvd123-YT/mk64
           token: ${{ secrets.MK64_TOKEN }}
           path: private-rom-assets
           persist-credentials: false
@@ -51,7 +46,7 @@ jobs:
         if: steps.rom_checkout.outcome == 'failure'
         shell: bash
         run: |
-          echo "::error::Cannot read the configured private ROM repository. Set MK64_REPO_WITH_PAT to nvd123-YT/mk64 and set MK64_TOKEN to a fine-grained PAT with Contents: Read-only access to the mk64 repository."
+          echo "::error::GitHub could not read nvd123-YT/mk64 with MK64_TOKEN. Check that this token is valid, not expired or revoked, and has permission to read repository contents."
           exit 1
 
       - name: Verify private ROM file
