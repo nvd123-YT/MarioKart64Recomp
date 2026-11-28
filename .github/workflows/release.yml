@@ -37,6 +37,31 @@ jobs:
             exit 1
           fi
 
+      - name: Probe private ROM repository access
+        id: rom_checkout
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          repository: ${{ secrets.MK64_REPO_WITH_PAT }}
+          token: ${{ secrets.MK64_TOKEN }}
+          path: private-rom-assets
+          persist-credentials: false
+
+      - name: Explain private ROM access failure
+        if: steps.rom_checkout.outcome == 'failure'
+        shell: bash
+        run: |
+          echo "::error::Cannot read the configured private ROM repository. Set MK64_REPO_WITH_PAT to nvd123-YT/mk64 and set MK64_TOKEN to a fine-grained PAT with Contents: Read-only access to the mk64 repository."
+          exit 1
+
+      - name: Verify private ROM file
+        shell: bash
+        run: |
+          if [[ ! -f "private-rom-assets/Mario Kart 64 (USA).z64" && ! -f "private-rom-assets/mk64.us.z64" ]]; then
+            echo "::error::The private ROM repository is accessible, but neither expected ROM filename exists at its root."
+            exit 1
+          fi
+
   next-version:
     name: Calculate next version
     runs-on: ubuntu-latest
