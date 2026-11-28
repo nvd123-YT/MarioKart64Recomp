@@ -313,9 +313,13 @@ jobs:
       - name: Download portable LLVM
         run: |
           $ProgressPreference = 'SilentlyContinue'
-          Invoke-WebRequest -Uri "https://github.com/llvm/llvm-project/releases/download/llvmorg-19.1.3/LLVM-19.1.3-Windows-X64.tar.xz" -OutFile "LLVM.tar.xz"
+          Invoke-WebRequest -Uri "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.6/clang%2Bllvm-23.1.6-x86_64-pc-windows-msvc.tar.zst" -OutFile "LLVM.tar.zst"
+          $llvmHash = (Get-FileHash "LLVM.tar.zst" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($llvmHash -ne "7623f582089983c1cb51030cf1996514b19464e5669099571b399e8543770155") {
+            throw "LLVM 23.1.6 archive SHA256 verification failed."
+          }
           New-Item -ItemType Directory -Path portable-llvm > $null
-          7z x LLVM.tar.xz
+          7z x LLVM.tar.zst
           7z x LLVM.tar -oportable-llvm
       - name: Configure Developer Command Prompt
         uses: ilammy/msvc-dev-cmd@v1
@@ -364,9 +368,9 @@ jobs:
           set $env:PATH="$env:USERPROFILE/.cargo/bin;$env:PATH"
           $cpuCores = (Get-CimInstance -ClassName Win32_Processor).NumberOfLogicalProcessors
 
-          # Use pinned LLVM 19.1.3 for compilation, but keep Microsoft's linker and
+          # Use LLVM 23.1.6 for compilation (the VS 2026 STL requires Clang 22+), but keep Microsoft's linker and
           # manifest/resource tools from the active Visual Studio + Windows SDK.
-          $llvmBin = Join-Path $PWD "portable-llvm\LLVM-19.1.3-Windows-X64\bin"
+          $llvmBin = Join-Path $PWD "portable-llvm\clang+llvm-23.1.6-x86_64-pc-windows-msvc\bin"
           $clangCl = Join-Path $llvmBin "clang-cl.exe"
           if (-not (Test-Path $clangCl)) {
             throw "Pinned LLVM clang-cl was not found at $clangCl"
@@ -387,7 +391,11 @@ jobs:
           }
 
           $env:PATH = "$llvmBin;$sdkBin;$env:PATH"
-          & $clangCl --version
+          $clangVersion = (& $clangCl --version | Select-Object -First 1)
+          Write-Host "Using compiler: $clangVersion"
+          if ($clangVersion -notmatch 'clang version 23\.1\.6') {
+            throw "Expected Clang 23.1.6, but found: $clangVersion"
+          }
           Write-Host "Using Microsoft linker: $vsLink"
           Write-Host "Using Windows SDK manifest tool: $manifestTool"
 
@@ -398,7 +406,7 @@ jobs:
           $manifestToolCMake = $manifestTool -replace '\\', '/'
           $resourceCompilerCMake = $resourceCompiler -replace '\\', '/'
 
-          cmake -DCMAKE_BUILD_TYPE=${{ matrix.type }} -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache "-DCMAKE_CXX_COMPILER=$clangClCMake" "-DCMAKE_C_COMPILER=$clangClCMake" "-DCMAKE_LINKER=$vsLinkCMake" "-DCMAKE_MT=$manifestToolCMake" "-DCMAKE_RC_COMPILER:FILEPATH=$resourceCompilerCMake" -DCMAKE_MAKE_PROGRAM=ninja -DPATCHES_C_COMPILER="..\portable-llvm\LLVM-19.1.3-Windows-X64\bin\clang" -DPATCHES_LD="..\portable-llvm\LLVM-19.1.3-Windows-X64\bin\ld.lld" -G Ninja -S . -B cmake-build -DCMAKE_CXX_FLAGS="-Xclang -fexceptions -Xclang -fcxx-exceptions"
+          cmake -DCMAKE_BUILD_TYPE=${{ matrix.type }} -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache "-DCMAKE_CXX_COMPILER=$clangClCMake" "-DCMAKE_C_COMPILER=$clangClCMake" "-DCMAKE_LINKER=$vsLinkCMake" "-DCMAKE_MT=$manifestToolCMake" "-DCMAKE_RC_COMPILER:FILEPATH=$resourceCompilerCMake" -DCMAKE_MAKE_PROGRAM=ninja -DPATCHES_C_COMPILER="..\portable-llvm\clang+llvm-23.1.6-x86_64-pc-windows-msvc\bin\clang" -DPATCHES_LD="..\portable-llvm\clang+llvm-23.1.6-x86_64-pc-windows-msvc\bin\ld.lld" -G Ninja -S . -B cmake-build -DCMAKE_CXX_FLAGS="-Xclang -fexceptions -Xclang -fcxx-exceptions"
           cmake --build cmake-build --config ${{ matrix.type }} --target MarioKart64Recompiled -j $cpuCores
         env:
           SDL2_VERSION: ${{ inputs.SDL2_VERSION }}
