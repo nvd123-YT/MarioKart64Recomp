@@ -424,6 +424,24 @@ jobs:
             throw "Expected SDL 2.26.3 _m_prefetch guard was not found."
           }
 
+          # ImGui passes an empty one-character buffer with length zero.
+          # Initialize it explicitly to satisfy Clang 23's new uninitialized-pointer warning.
+          $imguiWidgets = Join-Path $PWD "lib\rt64\src\contrib\imgui\imgui_widgets.cpp"
+          if (-not (Test-Path $imguiWidgets)) {
+            throw "Bundled imgui_widgets.cpp not found: $imguiWidgets"
+          }
+          $imguiText = [System.IO.File]::ReadAllText($imguiWidgets)
+          $uninitializedEmpty = "IMSTB_TEXTEDIT_CHARTYPE empty_string;"
+          $initializedEmpty = "IMSTB_TEXTEDIT_CHARTYPE empty_string = 0;"
+          if ($imguiText.Contains($initializedEmpty)) {
+            Write-Host "ImGui empty text buffer already initialized."
+          } elseif ($imguiText.Contains($uninitializedEmpty)) {
+            $imguiText = $imguiText.Replace($uninitializedEmpty, $initializedEmpty)
+            [System.IO.File]::WriteAllText($imguiWidgets, $imguiText, (New-Object System.Text.UTF8Encoding($false)))
+          } else {
+            throw "Expected ImGui empty_string declaration was not found."
+          }
+
           # enable ccache
           set $env:PATH="$env:USERPROFILE/.cargo/bin;$env:PATH"
           $cpuCores = (Get-CimInstance -ClassName Win32_Processor).NumberOfLogicalProcessors
