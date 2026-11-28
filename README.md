@@ -75,9 +75,9 @@ An experimental **Spaghetti Gameplay Enhancements** mod is being developed along
 - Additional trains and configurable train consists on Kalimari Desert.
 - An optional CPU speed multiplier.
 
-These additions are environmental traffic and CPU-difficulty options. They do **not** increase the number of playable racers, and they are not a 5,000-racer mode. The original game has fixed-size player and actor systems, so larger-scale changes require a separate engine redesign.
+These additions are environmental traffic and CPU-difficulty options. They do **not** increase the number of playable racers. A separate experimental **100-kart race mode** is being evaluated as a longer-term engine project, with a target of one human racer and up to 99 CPU racers. It is not implemented by the traffic mod and must not be mistaken for a working 100-racer or 5,000-racer feature. See [the 100-kart mode development plan](docs/100-kart-mode-plan.md).
 
-The mod is experimental and should not be considered a supported release feature until a packaged mod has passed its build and gameplay checks.
+The traffic mod is experimental and should not be considered a supported release feature until a packaged mod has passed its build and gameplay checks.
 
 ## System requirements
 
