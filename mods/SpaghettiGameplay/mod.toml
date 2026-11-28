@@ -1,0 +1,119 @@
+# Configurable gameplay enhancements inspired by HarbourMasters' SpaghettiKart.
+[manifest]
+id = "mk64_spaghetti_gameplay"
+version = "1.0.0"
+display_name = "Spaghetti Gameplay Enhancements"
+description = """
+Optional harder CPU and expanded traffic for Mario Kart 64: Recompiled.
+The traffic additions are designed around the original game's fixed actor pool
+and preserve a reserve for items and other course actors.
+"""
+short_description = "Harder CPUs and denser Toad's Turnpike / Kalimari traffic."
+authors = ["nvd123-YT"]
+game_id = "mk64"
+minimum_recomp_version = "0.0.9"
+dependencies = []
+native_libraries = []
+
+[inputs]
+elf_path = "build/mod.elf"
+mod_filename = "MK64SpaghettiGameplay"
+func_reference_syms_file = "../../MarioKart64RecompSyms/mk64.us.syms.toml"
+data_reference_syms_files = ["../../MarioKart64RecompSyms/mk64.us.datasyms.toml"]
+additional_files = []
+
+[[manifest.config_options]]
+id = "cpu_speed_multiplier"
+name = "CPU Speed Multiplier"
+description = "1.00 keeps original CPU speed; 1.50 applies a SpaghettiKart-style harder CPU speed boost."
+type = "Number"
+min = 1.0
+max = 1.5
+step = 0.05
+precision = 2
+percent = false
+default = 1.0
+
+[[manifest.config_options]]
+id = "turnpike_extra_cars"
+name = "Extra Cars (Toad's Turnpike)"
+description = "Additional cars beyond the original traffic. Limited by available actor slots."
+type = "Number"
+min = 0
+max = 4
+step = 1
+precision = 0
+percent = false
+default = 0
+
+[[manifest.config_options]]
+id = "turnpike_extra_buses"
+name = "Extra Buses (Toad's Turnpike)"
+description = "Additional school buses beyond the original traffic. Limited by available actor slots."
+type = "Number"
+min = 0
+max = 4
+step = 1
+precision = 0
+percent = false
+default = 0
+
+[[manifest.config_options]]
+id = "turnpike_extra_trucks"
+name = "Extra Box Trucks (Toad's Turnpike)"
+description = "Additional box trucks beyond the original traffic. Limited by available actor slots."
+type = "Number"
+min = 0
+max = 4
+step = 1
+precision = 0
+percent = false
+default = 0
+
+[[manifest.config_options]]
+id = "turnpike_extra_tankers"
+name = "Extra Tanker Trucks (Toad's Turnpike)"
+description = "Additional tanker trucks beyond the original traffic. Limited by available actor slots."
+type = "Number"
+min = 0
+max = 4
+step = 1
+precision = 0
+percent = false
+default = 0
+
+[[manifest.config_options]]
+id = "kalimari_extra_trains"
+name = "Extra Trains (Kalimari Desert)"
+description = "Additional train locomotives beyond the original two. Each added train uses the selected carriage and tender settings."
+type = "Number"
+min = 0
+max = 2
+step = 1
+precision = 0
+percent = false
+default = 0
+
+[[manifest.config_options]]
+id = "kalimari_train_carriages"
+name = "Passenger Cars per Train (Kalimari Desert)"
+description = "Passenger carriages per train in single-player. The original train structure supports up to five per train."
+type = "Number"
+min = 0
+max = 5
+step = 1
+precision = 0
+percent = false
+default = 5
+
+[[manifest.config_options]]
+id = "kalimari_train_tender"
+name = "Train Tender (Kalimari Desert)"
+description = "Enable the coal tender in single-player. Multiplayer keeps the original mode-specific train layout."
+type = "Number"
+min = 0
+max = 1
+step = 1
+precision = 0
+percent = false
+default = 1
