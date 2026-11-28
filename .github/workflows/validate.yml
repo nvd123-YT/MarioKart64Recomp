@@ -501,10 +501,6 @@ jobs:
           path: |
             MarioKart64Recompiled.zip
             MarioKart64Recompiled.dmg
- -Quiet)) {
-            throw "fmt consteval override guard was not applied."
-          }
-          Write-Host "fmt compile-time format parser will be disabled via FMT_USE_CONSTEVAL=0."
 
       - name: Build MarioKart64Recomp
         run: |-
