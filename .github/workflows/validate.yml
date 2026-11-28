@@ -493,6 +493,26 @@ jobs:
           $mipsLldCMake = $mipsLld -replace '\\', '/'
 
           cmake -DCMAKE_BUILD_TYPE=${{ matrix.type }} -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache "-DCMAKE_CXX_COMPILER=$clangClCMake" "-DCMAKE_C_COMPILER=$clangClCMake" "-DCMAKE_LINKER=$vsLinkCMake" "-DCMAKE_MT=$manifestToolCMake" "-DCMAKE_RC_COMPILER:FILEPATH=$resourceCompilerCMake" -DCMAKE_MAKE_PROGRAM=ninja "-DPATCHES_C_COMPILER=$mipsClangCMake" "-DPATCHES_LD=$mipsLldCMake" -G Ninja -S . -B cmake-build -DCMAKE_CXX_FLAGS="-Xclang -fexceptions -Xclang -fcxx-exceptions -DFMT_USE_CONSTEVAL=0"
+          if ($LASTEXITCODE -ne 0) { throw "CMake configure failed with exit code $LASTEXITCODE." }
+
+          # CMake FetchContent uses a second SDL 2.30.3 source copy; apply the same
+          # Clang builtin guard there before compiling targets that include SDL.
+          $fetchedSdlEndian = Join-Path $PWD "cmake-build\_deps\sdl2-src\include\SDL_endian.h"
+          if (-not (Test-Path $fetchedSdlEndian)) {
+            throw "CMake-fetched SDL_endian.h not found: $fetchedSdlEndian"
+          }
+          $fetchedSdlText = [System.IO.File]::ReadAllText($fetchedSdlEndian)
+          $oldSdlGuard = "#ifdef __clang__"
+          $newSdlGuard = "#if defined(__clang__) && !_SDL_HAS_BUILTIN(_m_prefetch)"
+          if ($fetchedSdlText.Contains($newSdlGuard)) {
+            Write-Host "CMake-fetched SDL already guards the _m_prefetch builtin."
+          } elseif ($fetchedSdlText.Contains($oldSdlGuard)) {
+            $fetchedSdlText = $fetchedSdlText.Replace($oldSdlGuard, $newSdlGuard)
+            [System.IO.File]::WriteAllText($fetchedSdlEndian, $fetchedSdlText, (New-Object System.Text.UTF8Encoding($false)))
+          } else {
+            throw "Expected Clang _m_prefetch guard not found in CMake-fetched SDL."
+          }
+
           cmake --build cmake-build --config ${{ matrix.type }} --target MarioKart64Recompiled -j $cpuCores
         env:
           SDL2_VERSION: ${{ inputs.SDL2_VERSION }}
