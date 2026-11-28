@@ -10,9 +10,28 @@
 #include <actor_types.h>
 #include <sounds.h>
 
-#include "main.h"
-#include "code_80005FD0.h"
-#include "racing/actors.h"
+typedef struct {
+    s16 x;
+    s16 z;
+} Path2D;
+
+extern s32 gModeSelection;
+extern s32 gCCSelection;
+extern s32 gPlayerCountSelection1;
+extern u16 gNumActors;
+extern Path2D* gVehicle2DWaypoint;
+extern s32 gVehicle2DWaypointLength;
+extern u16 isCrossingTriggeredByIndex[];
+extern u16 sCrossingActiveTimer[];
+
+s16 add_actor_to_empty_slot(Vec3f, Vec3s, Vec3f, s16);
+s16 update_vehicle_following_waypoint(Vec3f, s16*, f32);
+void initialize_toads_turnpike_vehicle(f32, f32, s32, s32, VehicleStuff*, TrackWaypoint*);
+void update_vehicle_follow_waypoint(VehicleStuff*);
+void func_80013F7C(s32, Player*, VehicleStuff*, f32, f32, s32, u32);
+void func_800146B8(s32, s32, VehicleStuff*);
+void set_vehicle_pos_waypoint(TrainCarStuff*, Path2D*, u16);
+void sync_train_components(TrainCarStuff*, s16);
 
 #define MAX_EXTRA_TOAD_VEHICLES 4
 #define MAX_EXTRA_TRAINS 2
