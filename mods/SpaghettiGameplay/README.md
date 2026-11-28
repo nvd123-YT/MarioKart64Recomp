@@ -1,39 +1,78 @@
 # Spaghetti Gameplay Enhancements
 
-An optional `.nrm` mod for **Mario Kart 64: Recompiled**. It ports practical gameplay ideas from [HarbourMasters/SpaghettiKart](https://github.com/HarbourMasters/SpaghettiKart) into the existing static recompilation using its supported mod hooks.
+An experimental gameplay mod for **Mario Kart 64: Recompiled**, inspired by gameplay options and traffic systems in SpaghettiKart.
 
-## Features
+> **Development status:** The mod source is present, but the first automated package build exposed a missing generated-header include. Do not treat this as a ready-to-install release until the build workflow produces a valid `.nrm` package and the gameplay has been tested in-game.
 
-- **CPU speed multiplier:** choose between vanilla CPU top speed (1.00x) and a SpaghettiKart-style harder speed boost (up to 1.50x).
-- **Toad's Turnpike traffic:** add up to four cars, school buses, box trucks, and tanker trucks of each type.
-- **Kalimari Desert trains:** add up to two extra trains; set the passenger-car count from zero to five and toggle the tender in single-player.
-- **Actor-pool protection:** the mod reserves twelve actor slots for items and other gameplay actors. The requested traffic is capped by available space rather than consuming the entire original actor pool.
+## Intended features
 
-## Build
+### Toad's Turnpike traffic
 
-The repository must be checked out with submodules:
+The mod adds configurable extra environmental traffic beyond the original vehicles:
+
+- Cars: up to four additional vehicles.
+- School buses: up to four additional vehicles.
+- Box trucks: up to four additional vehicles.
+- Tanker trucks: up to four additional vehicles.
+
+The game has a fixed actor pool. The implementation is designed to leave a reserve of actor slots for items and other course actors, so requested traffic may be capped when the course is already using too many slots.
+
+### Kalimari Desert trains
+
+The experimental settings provide:
+
+- Up to two additional trains.
+- Zero to five passenger cars per train.
+- An optional tender for single-player trains.
+
+The original game has a fixed train structure and mode-specific rolling-stock behavior. Multiplayer layouts are intended to preserve the original behavior.
+
+### CPU difficulty
+
+The CPU speed multiplier is intended to range from the original speed (1.00x) to a maximum of 1.50x.
+
+## Important limitations
+
+- These traffic vehicles are course objects, not additional AI racers.
+- The mod does not increase the number of playable racers.
+- It does not provide a 5,000-racer mode.
+- The original actor pool contains 100 entries, so the experimental implementation uses conservative limits.
+- The train data structures contain five passenger-car entries per train.
+- Gameplay behavior and compatibility remain unverified until a successful package build and in-game testing.
+
+## Building
+
+The main project must be checked out with its submodules. From the repository root:
 
 ```sh
 cmake -S lib/N64ModernRuntime/N64Recomp -B .build/recomp-mod-tool -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build .build/recomp-mod-tool --target RecompModTool --parallel 2
-CC=clang-15 LD=ld.lld make -C mods/SpaghettiGameplay
+CC=clang-15 LD=ld.lld make -C mods/SpaghettiGameplay clean all
 cd mods/SpaghettiGameplay
 ../../.build/recomp-mod-tool/RecompModTool mod.toml build
 ```
 
-The package is produced as `build/MK64SpaghettiGameplay.nrm`. The workflow **Build Spaghetti Gameplay Mod** performs this build and uploads the mod as an Actions artifact.
+A successful build should produce:
+
+```
+mods/SpaghettiGameplay/build/MK64SpaghettiGameplay.nrm
+```
+
+The **Build Spaghetti Gameplay Mod** workflow performs the same compilation and uploads the resulting package as an Actions artifact when successful.
 
 ## Installation
 
-Copy `MK64SpaghettiGameplay.nrm` into the game's `mods` folder, enable **Spaghetti Gameplay Enhancements** in the in-game Mods menu, then adjust its config options.
+Once a verified `MK64SpaghettiGameplay.nrm` package is available:
 
-## Compatibility notes
+1. Open Mario Kart 64: Recompiled.
+2. Open the in-game **Mods** menu.
+3. Install the `.nrm` package.
+4. Enable **Spaghetti Gameplay Enhancements**.
+5. Adjust the mod's options from its configuration panel.
 
-The original MK64 actor pool is fixed at 100 entries, and each original train has five passenger-car slots. This port therefore uses conservative limits (four extra vehicles per Toad's Turnpike vehicle type and up to two additional trains) rather than copying SpaghettiKart's much higher developer-menu maxima. The extra vehicle / train logic is separate from normal player storage and does not claim to provide more than eight racing karts.
-
-The official SpaghettiKart project itself documents that races with more than eight players are not currently supported. A 5,000-kart mode would require a separate redesign of player storage, race logic, collision, camera, AI, and rendering.
+Do not install an unverified or incomplete build.
 
 ## Credits
 
-- HarbourMasters SpaghettiKart for the gameplay options and reference implementation.
-- sonicdcer's Mario Kart 64 decompilation and mod template for the MK64 recomp modding API.
+- HarbourMasters' SpaghettiKart project for the gameplay reference and inspiration.
+- The Mario Kart 64 decompilation and the Recomp modding framework for the code references and mod-loading interface.
