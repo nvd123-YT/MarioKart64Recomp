@@ -184,12 +184,27 @@ bool sdl_event_filter(void* userdata, SDL_Event* event) {
             auto state_it = InputState.controller_states.find(controller_event->which);
             if (state_it != InputState.controller_states.end()) {
                 const int player_index = state_it->second.player_index;
-                if (player_index >= 0 && player_index < recomp::n64_controller_count) {
-                    InputState.cur_rumble[player_index] = 0.0f;
-                    InputState.rumble_active[player_index] = false;
+                SDL_GameController* removed_controller = state_it->second.controller;
+
+                // Remove every published reference before closing the SDL handle.
+                // The next input poll rebuilds these lists, but rumble/input callbacks
+                // can run between the hot-unplug event and that poll.
+                {
+                    std::lock_guard lock{ InputState.cur_controllers_mutex };
+                    if (removed_controller != nullptr) {
+                        std::erase(InputState.cur_controllers, removed_controller);
+                    }
+                    if (player_index >= 0 && player_index < recomp::n64_controller_count) {
+                        if (InputState.player_controllers[player_index] == removed_controller) {
+                            InputState.player_controllers[player_index] = nullptr;
+                        }
+                        InputState.cur_rumble[player_index] = 0.0f;
+                        InputState.rumble_active[player_index] = false;
+                    }
                 }
-                if (state_it->second.controller != nullptr) {
-                    SDL_GameControllerClose(state_it->second.controller);
+
+                if (removed_controller != nullptr) {
+                    SDL_GameControllerClose(removed_controller);
                 }
                 InputState.controller_states.erase(state_it);
             }

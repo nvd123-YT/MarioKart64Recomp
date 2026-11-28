@@ -395,11 +395,11 @@ jobs:
           path: |
             MarioKart64Recompiled.pdb
   build-macos:
-    runs-on: macos-14
+    runs-on: macos-15
     strategy:
       matrix:
         type: ${{ inputs.release_only && fromJSON('["Release"]') || fromJSON('["Debug", "Release"]') }}
-    name: macos (x64, arm64, ${{ matrix.type }})
+    name: macos-15 (universal x64 + arm64, ${{ matrix.type }})
     steps:
       - name: Checkout
         uses: actions/checkout@v4
