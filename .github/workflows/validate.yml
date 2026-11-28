@@ -316,38 +316,25 @@ jobs:
           ./N64Recomp.exe us.toml
           ./RSPRecomp.exe aspMain.us.toml
 
-      - name: Patch fmt consteval compatibility for Clang on Windows
-        shell: powershell
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $header = Join-Path $PWD "lib\N64ModernRuntime\N64Recomp\lib\fmt\include\fmt\base.h"
-          if (-not (Test-Path $header)) {
-            throw "Expected bundled fmt base.h was not found: $header"
-          }
-          $content = Get-Content -LiteralPath $header -Raw
-          if (-not $content.Contains("#ifndef FMT_USE_CONSTEVAL")) {
-            $startMarker = "// Detect consteval, C++20 constexpr extensions and std::is_constant_evaluated."
-            $ifMarker = "#if !defined(__cpp_lib_is_constant_evaluated)"
-            $startIndex = $content.IndexOf($startMarker)
-            $ifIndex = $content.IndexOf($ifMarker, $startIndex)
-            if ($startIndex -lt 0 -or $ifIndex -lt 0) {
-              throw "Could not locate fmt consteval feature detection block."
-            }
-            $newline = if ($content.Contains("`r`n")) { "`r`n" } else { "`n" }
-            $content = $content.Insert($startIndex, "#ifndef FMT_USE_CONSTEVAL$newline")
-            $endIndex = $content.IndexOf("#if FMT_USE_CONSTEVAL", $startIndex)
-            if ($endIndex -lt 0) {
-              throw "Could not locate end of fmt consteval feature detection block."
-            }
-            $content = $content.Insert($endIndex, "#endif // allow FMT_USE_CONSTEVAL override$newline")
-            [System.IO.File]::WriteAllText($header, $content, (New-Object System.Text.UTF8Encoding($false)))
-          }
-          if (-not (Get-Content -LiteralPath $header -Raw).Contains("#ifndef FMT_USE_CONSTEVAL")) {
-            throw "fmt consteval override guard was not applied."
-          }
-          Write-Host "fmt compile-time validation disabled through FMT_USE_CONSTEVAL=0."
       - name: Build MarioKart64Recomp
         run: |-
+          # Work around Clang's consteval parsing issue in this bundled fmt revision.
+          $fmtHeader = Join-Path $PWD "lib\N64ModernRuntime\N64Recomp\lib\fmt\include\fmt\base.h"
+          if (-not (Test-Path $fmtHeader)) { throw "Bundled fmt base.h not found: $fmtHeader" }
+          $fmtText = Get-Content -LiteralPath $fmtHeader -Raw
+          if (-not $fmtText.Contains("#ifndef FMT_USE_CONSTEVAL")) {
+            $detectStart = $fmtText.IndexOf("// Detect consteval, C++20 constexpr extensions and std::is_constant_evaluated.")
+            $detectIf = $fmtText.IndexOf("#if !defined(__cpp_lib_is_constant_evaluated)", $detectStart)
+            if ($detectStart -lt 0 -or $detectIf -lt 0) { throw "fmt consteval detection block not found." }
+            $newline = if ($fmtText.Contains("`r`n")) { "`r`n" } else { "`n" }
+            $fmtText = $fmtText.Insert($detectStart, "#ifndef FMT_USE_CONSTEVAL$newline")
+            $useIndex = $fmtText.IndexOf("#if FMT_USE_CONSTEVAL", $detectStart)
+            if ($useIndex -lt 0) { throw "fmt consteval macro end not found." }
+            $fmtText = $fmtText.Insert($useIndex, "#endif // allow FMT_USE_CONSTEVAL override$newline")
+            [System.IO.File]::WriteAllText($fmtHeader, $fmtText, (New-Object System.Text.UTF8Encoding($false)))
+          }
+          if (-not (Get-Content -LiteralPath $fmtHeader -Raw).Contains("#ifndef FMT_USE_CONSTEVAL")) { throw "fmt override guard was not applied." }
+
           # enable ccache
           set $env:PATH="$env:USERPROFILE/.cargo/bin;$env:PATH"
           $cpuCores = (Get-CimInstance -ClassName Win32_Processor).NumberOfLogicalProcessors
