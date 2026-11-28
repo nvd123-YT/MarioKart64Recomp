@@ -494,7 +494,7 @@ void spaghetti_gameplay_spawn_player_hook(
     f32 arg4,
     f32 arg5,
     u16 characterId,
-    s32 playerType
+    s16 playerType
 ) {
     (void)playerIndex;
     (void)startingRow;
@@ -510,7 +510,7 @@ RECOMP_HOOK_RETURN("spawn_player")
 void spaghetti_gameplay_spawn_player_return_hook(void) {
     double multiplier = recomp_get_config_double("cpu_speed_multiplier");
     if (sLastSpawnedPlayer != 0 &&
-        (sLastSpawnedPlayerType & PLAYER_CPU) != 0 &&
+        (sLastSpawnedPlayerType & PLAYER_KART_AI) != 0 &&
         (sLastSpawnedPlayerType & PLAYER_HUMAN) == 0 &&
         multiplier > 1.0) {
         if (multiplier > 1.5) {
