@@ -1,0 +1,56 @@
+name: Build Spaghetti Gameplay Mod
+
+on:
+  push:
+    branches:
+      - feature/spaghetti-gameplay-options
+    paths:
+      - "mods/SpaghettiGameplay/**"
+      - ".github/workflows/build-spaghetti-gameplay-mod.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spaghetti-gameplay-mod-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Compile MK64 Spaghetti Gameplay .nrm
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install MIPS and CMake build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-15 lld cmake ninja-build make
+
+      - name: Build the matching RecompModTool
+        run: |
+          cmake -S lib/N64ModernRuntime/N64Recomp -B .build/recomp-mod-tool \
+            -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build .build/recomp-mod-tool --target RecompModTool --parallel 2
+
+      - name: Compile the gameplay mod
+        run: |
+          CC=clang-15 LD=ld.lld make -C mods/SpaghettiGameplay clean all
+
+      - name: Package the .nrm mod
+        run: |
+          cd mods/SpaghettiGameplay
+          ../../.build/recomp-mod-tool/RecompModTool mod.toml build
+          test -s build/MK64SpaghettiGameplay.nrm
+
+      - name: Upload mod package
+        uses: actions/upload-artifact@v4
+        with:
+          name: SpaghettiGameplay-Mod
+          path: mods/SpaghettiGameplay/build/MK64SpaghettiGameplay.nrm
+          if-no-files-found: error
+          retention-days: 30
