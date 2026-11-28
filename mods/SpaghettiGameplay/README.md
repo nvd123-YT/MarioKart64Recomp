@@ -35,7 +35,7 @@ The CPU speed multiplier is intended to range from the original speed (1.00x) to
 
 - These traffic vehicles are course objects, not additional AI racers.
 - The mod does not increase the number of playable racers.
-- It does not provide a 5,000-racer mode.
+- It does not provide a 100-racer or 5,000-racer mode. A separate 100-kart experimental race mode is being scoped as an engine-level project.
 - The original actor pool contains 100 entries, so the experimental implementation uses conservative limits.
 - The train data structures contain five passenger-car entries per train.
 - Gameplay behavior and compatibility remain unverified until a successful package build and in-game testing.
