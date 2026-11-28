@@ -10,11 +10,10 @@ permissions:
   contents: write
   actions: read
 
-# Keep release version calculation + publication serialized. Do not cancel a release
-# once it has started.
+# Keep only the newest release run. A newer commit cancels a stale in-progress build.
 concurrency:
   group: automatic-release-main
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   verify-rom-secrets:
