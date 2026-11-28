@@ -321,6 +321,34 @@ jobs:
           New-Item -ItemType Directory -Path portable-llvm > $null
           7z x LLVM.tar.zst
           7z x LLVM.tar -oportable-llvm
+      - name: Download MIPS-compatible LLVM 18.1.8
+        shell: powershell
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $mipsInstaller = Join-Path $PWD "LLVM-18.1.8-win64.exe"
+          $mipsInstall = Join-Path $PWD "portable-llvm\LLVM-18.1.8"
+          Invoke-WebRequest -Uri "https://github.com/llvm/llvm-project/releases/download/llvmorg-18.1.8/LLVM-18.1.8-win64.exe" -OutFile $mipsInstaller
+          if ((Get-Item $mipsInstaller).Length -ne 374335885) {
+            throw "LLVM 18.1.8 installer size does not match the official release asset."
+          }
+          New-Item -ItemType Directory -Force -Path $mipsInstall | Out-Null
+          $install = Start-Process -FilePath $mipsInstaller -ArgumentList @('/S', "/D=$mipsInstall") -Wait -PassThru
+          if ($install.ExitCode -ne 0) {
+            throw "LLVM 18.1.8 installer failed with exit code $($install.ExitCode)."
+          }
+          $mipsBin = Join-Path $mipsInstall "bin"
+          $mipsClang = Join-Path $mipsBin "clang.exe"
+          $mipsLld = Join-Path $mipsBin "ld.lld.exe"
+          if (-not (Test-Path $mipsClang) -or -not (Test-Path $mipsLld)) {
+            throw "LLVM 18.1.8 MIPS compiler or linker was not installed."
+          }
+          & $mipsClang --version
+          $probe = "int main(void) { return 0; }"
+          $probe | & $mipsClang -target mips -mips2 -mabi=32 -G0 -mno-abicalls -mno-odd-spreg -mno-check-zero-division -mgpopt -fsyntax-only -x c -
+          if ($LASTEXITCODE -ne 0) {
+            throw "LLVM 18.1.8 failed the required MIPS compiler-option probe."
+          }
+
       - name: Configure Developer Command Prompt
         uses: ilammy/msvc-dev-cmd@v1
       - name: Get extra dependencies
@@ -368,12 +396,18 @@ jobs:
           set $env:PATH="$env:USERPROFILE/.cargo/bin;$env:PATH"
           $cpuCores = (Get-CimInstance -ClassName Win32_Processor).NumberOfLogicalProcessors
 
-          # Use LLVM 23.1.6 for compilation (the VS 2026 STL requires Clang 22+), but keep Microsoft's linker and
-          # manifest/resource tools from the active Visual Studio + Windows SDK.
+          # Use Clang 23 for native Windows C/C++ (VS 2026 STL requires Clang 22+).
+          # Use LLVM 18.1.8 only for the project's MIPS patch compiler.
           $llvmBin = Join-Path $PWD "portable-llvm\clang+llvm-23.1.6-x86_64-pc-windows-msvc\bin"
           $clangCl = Join-Path $llvmBin "clang-cl.exe"
+          $mipsLlvmBin = Join-Path $PWD "portable-llvm\LLVM-18.1.8\bin"
+          $mipsClang = Join-Path $mipsLlvmBin "clang.exe"
+          $mipsLld = Join-Path $mipsLlvmBin "ld.lld.exe"
           if (-not (Test-Path $clangCl)) {
-            throw "Pinned LLVM clang-cl was not found at $clangCl"
+            throw "Pinned LLVM 23 clang-cl was not found at $clangCl"
+          }
+          if (-not (Test-Path $mipsClang) -or -not (Test-Path $mipsLld)) {
+            throw "LLVM 18.1.8 MIPS compiler/linker was not found."
           }
 
           if ([string]::IsNullOrWhiteSpace($env:VCToolsInstallDir)) {
@@ -405,8 +439,10 @@ jobs:
           $vsLinkCMake = $vsLink -replace '\\', '/'
           $manifestToolCMake = $manifestTool -replace '\\', '/'
           $resourceCompilerCMake = $resourceCompiler -replace '\\', '/'
+          $mipsClangCMake = $mipsClang -replace '\\', '/'
+          $mipsLldCMake = $mipsLld -replace '\\', '/'
 
-          cmake -DCMAKE_BUILD_TYPE=${{ matrix.type }} -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache "-DCMAKE_CXX_COMPILER=$clangClCMake" "-DCMAKE_C_COMPILER=$clangClCMake" "-DCMAKE_LINKER=$vsLinkCMake" "-DCMAKE_MT=$manifestToolCMake" "-DCMAKE_RC_COMPILER:FILEPATH=$resourceCompilerCMake" -DCMAKE_MAKE_PROGRAM=ninja -DPATCHES_C_COMPILER="..\portable-llvm\clang+llvm-23.1.6-x86_64-pc-windows-msvc\bin\clang" -DPATCHES_LD="..\portable-llvm\clang+llvm-23.1.6-x86_64-pc-windows-msvc\bin\ld.lld" -G Ninja -S . -B cmake-build -DCMAKE_CXX_FLAGS="-Xclang -fexceptions -Xclang -fcxx-exceptions"
+          cmake -DCMAKE_BUILD_TYPE=${{ matrix.type }} -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache "-DCMAKE_CXX_COMPILER=$clangClCMake" "-DCMAKE_C_COMPILER=$clangClCMake" "-DCMAKE_LINKER=$vsLinkCMake" "-DCMAKE_MT=$manifestToolCMake" "-DCMAKE_RC_COMPILER:FILEPATH=$resourceCompilerCMake" -DCMAKE_MAKE_PROGRAM=ninja "-DPATCHES_C_COMPILER=$mipsClangCMake" "-DPATCHES_LD=$mipsLldCMake" -G Ninja -S . -B cmake-build -DCMAKE_CXX_FLAGS="-Xclang -fexceptions -Xclang -fcxx-exceptions"
           cmake --build cmake-build --config ${{ matrix.type }} --target MarioKart64Recompiled -j $cpuCores
         env:
           SDL2_VERSION: ${{ inputs.SDL2_VERSION }}
