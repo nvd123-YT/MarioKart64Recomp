@@ -10,18 +10,24 @@ on:
         type: string
         required: false
         default: 'a13e5cff96686776b0e03baf23923e3c1927b770'
+      release_only:
+        type: boolean
+        required: false
+        default: false
     secrets:
       MK64_REPO_WITH_PAT:
         required: true
+      MK64_TOKEN:
+        required: true
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !inputs.release_only }}
 jobs:
   build-linux:
     runs-on: ubuntu-22.04
     strategy:
       matrix:
-        type: [ Debug, Release ]
+        type: ${{ inputs.release_only && fromJSON('["Release"]') || fromJSON('["Debug", "Release"]') }}
         os: [ ubuntu-22.04 ]
     name: ubuntu-22.04 (x64, ${{ matrix.type }}, Native, AppImage)
     steps:
@@ -119,7 +125,7 @@ jobs:
       LLVM_VERSION: 18
     strategy:
       matrix:
-        type: [ Debug, Release ]
+        type: ${{ inputs.release_only && fromJSON('["Release"]') || fromJSON('["Debug", "Release"]') }}
         os: [ ubuntu-latest ]
     name: ${{ matrix.os }} (x64, ${{ matrix.type }}, Flatpak)
     steps:
@@ -169,7 +175,7 @@ jobs:
     runs-on: ubuntu-22.04-arm
     strategy:
       matrix:
-        type: [ Debug, Release ]
+        type: ${{ inputs.release_only && fromJSON('["Release"]') || fromJSON('["Debug", "Release"]') }}
         os: [ ubuntu-22.04 ]
     name: ubuntu-22.04 (arm64, ${{ matrix.type }}, Native, AppImage)
     steps:
@@ -263,7 +269,7 @@ jobs:
     runs-on: windows-latest
     strategy:
       matrix:
-        type: [ Debug, RelWithDebInfo ]
+        type: ${{ inputs.release_only && fromJSON('["RelWithDebInfo"]') || fromJSON('["Debug", "RelWithDebInfo"]') }}
     name: windows (${{ matrix.type }})
     steps:
       - name: Checkout
@@ -361,7 +367,7 @@ jobs:
     runs-on: macos-14
     strategy:
       matrix:
-        type: [ Debug, Release ]
+        type: ${{ inputs.release_only && fromJSON('["Release"]') || fromJSON('["Debug", "Release"]') }}
     name: macos (x64, arm64, ${{ matrix.type }})
     steps:
       - name: Checkout
@@ -427,8 +433,11 @@ jobs:
         run: |
           mv cmake-build/MarioKart64Recompiled.app MarioKart64Recompiled.app
           zip -r -y MarioKart64Recompiled.zip MarioKart64Recompiled.app
+          hdiutil create -volname "Mario Kart 64 Recompiled" -srcfolder MarioKart64Recompiled.app -ov -format UDZO MarioKart64Recompiled.dmg
       - name: Archive MarioKart64Recomp
         uses: actions/upload-artifact@v4
         with:
           name: MarioKart64Recompiled-${{ runner.os }}-${{ matrix.type }}
-          path: MarioKart64Recompiled.zip
+          path: |
+            MarioKart64Recompiled.zip
+            MarioKart64Recompiled.dmg
