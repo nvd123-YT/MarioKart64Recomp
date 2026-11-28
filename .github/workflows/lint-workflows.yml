@@ -23,4 +23,4 @@ jobs:
       - name: Install actionlint
         run: go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
       - name: Validate reusable workflow
-        run: $HOME/go/bin/actionlint -color -ignore SC2046 .github/workflows/validate.yml
+        run: $HOME/go/bin/actionlint -color -ignore SC2046 .github/workflows/*.yml

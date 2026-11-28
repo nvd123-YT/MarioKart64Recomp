@@ -21,10 +21,12 @@ jobs:
           REPOSITORY: ${{ github.repository }}
         shell: bash
         run: |
-          status="$(gh api "repos/$REPOSITORY/actions/runs/46119263381" --jq '.status')"
-          if [[ "$status" == "completed" ]]; then
-            echo "Run 15 is already complete."
-            exit 0
-          fi
-          gh api --method POST "repos/$REPOSITORY/actions/runs/46119263381/cancel"
-          echo "Cancellation requested for stale run 15."
+          for run_id in 46119263381 46120491022; do
+            status="$(gh api "repos/$REPOSITORY/actions/runs/$run_id" --jq '.status')"
+            if [[ "$status" == "completed" ]]; then
+              echo "Run $run_id is already complete."
+              continue
+            fi
+            gh api --method POST "repos/$REPOSITORY/actions/runs/$run_id/cancel"
+            echo "Cancellation requested for stale run $run_id."
+          done
