@@ -57,7 +57,7 @@ jobs:
             const versions = releases
               .filter((release) => !release.draft && !release.prerelease)
               .map((release) => {
-                const match = release.tag_name.match(/^v?(\\d+)\\.(\\d+)(?:\\.(\\d+))?$/);
+                const match = release.tag_name.match(/^v?(\d+)\.(\d+)(?:\.(\d+))?$/);
                 if (!match) return null;
                 return {
                   major: Number(match[1]),
