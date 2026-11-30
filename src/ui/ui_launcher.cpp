@@ -6,6 +6,7 @@
 #include "RmlUi/Core.h"
 #include "nfd.h"
 #include <filesystem>
+#include <atomic>
 
 static std::string version_string;
 
