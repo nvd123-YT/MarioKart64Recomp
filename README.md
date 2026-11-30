@@ -1,126 +1,202 @@
-# MarioKart 64: Recompiled
-MarioKart 64: Recompiled is a project that uses [N64: Recompiled](https://github.com/Mr-Wiseguy/N64Recomp) to **statically recompile** MarioKart 64 into a native port with many new features and enhancements. This project uses [RT64](https://github.com/rt64/rt64) as the rendering engine to provide some of these enhancements.
+# Mario Kart 64: Recompiled
 
-### [Download the latest release here](https://github.com/nvd123-YT/MarioKart64Recomp/releases/latest).
+**Mario Kart 64: Recompiled** is a native PC port of the North American Nintendo 64 release of *Mario Kart 64*. It uses static recompilation to translate the original game into native code and uses **RT64** as its rendering engine.
 
-Join the [N64: Recompiled Community Discord](https://discord.gg/AWZThJ4dPf) to discuss this and other N64: Recompiled projects!
+The goal is to preserve the original game's feel while making it easier to play on modern hardware, displays, and controllers.
 
-[![Discord Invitation](https://discordapp.com/api/guilds/1374083583739826328/widget.png?style=banner2 'N64 Recomp')](https://discord.gg/AWZThJ4dPf)
+> **You must provide your own legally obtained North American Mario Kart 64 ROM.** This project and its release packages do not include the game ROM or original game assets.
 
-### **This repository and its releases do not contain game assets. The original game is required to build or run this project.**
+## Getting started
 
-## Table of Contents
-* [System Requirements](#system-requirements)
-* [Features](#features)
-  * [Plug and Play](#plug-and-play)
-  * [Fully Intact N64 Effects](#fully-intact-n64-effects)
-  * [Easy-to-Use Menus](#easy-to-use-menus)
-  * [High Framerate Support](#high-framerate-support)
-  * [Widescreen and Ultrawide Support](#widescreen-and-ultrawide-support)
-  * [Four-Player Local Multiplayer](#four-player-local-multiplayer)
-  * [Low Input Lag](#low-input-lag)
-  * [Linux and Steam Deck Support](#linux-and-steam-deck-support)
-* [Planned Features](#planned-features)
-* [FAQ](#faq)
-* [Known Issues](#known-issues)
-* [Building](#building)
-* [Libraries Used and Projects Referenced](#libraries-used-and-projects-referenced)
+### Download
 
-## System Requirements
-A GPU supporting Direct3D 12.0 (Shader Model 6), Vulkan 1.2, or Metal Argument Buffers Tier 2 support is required to run this project. The oldest GPUs that should be supported for each vendor are:
-* GeForce GT 630
-* Radeon HD 7750 (the one from 2012, not to be confused with the RX 7000 series) and newer
-* Intel HD 510 (Skylake)
-* A Mac with Apple Silicon or an Intel 7th Gen CPU with MacOS 13.0+
+Open the **Releases** section on this project page and choose the package for your operating system.
 
-On x86-64 PCs, a CPU supporting the SSE4.1 instruction set is also required (Intel Core 2 Penryn series or AMD Bulldozer and newer). ARM64 builds will work on any ARM64 CPU.
+| Platform | Available package |
+| --- | --- |
+| Windows 64-bit | ZIP archive |
+| macOS | Universal DMG or ZIP (Intel and Apple silicon) |
+| Linux x86_64 | AppImage, Flatpak, or tar.gz |
+| Linux ARM64 / aarch64 | AppImage or tar.gz |
 
-If you have issues with crashes on startup, make sure your graphics drivers are fully up to date. 
+A `SHA256SUMS` file is included with each release to verify downloaded files.
+
+### Install and launch
+
+**Windows**
+1. Download and extract the Windows x64 ZIP archive.
+2. Keep the extracted files together.
+3. Launch `MarioKart64Recompiled.exe`.
+
+**macOS**
+1. Open the universal DMG.
+2. Copy the application to your Applications folder.
+3. Launch the application.
+
+The universal build supports both Intel-based Macs and Apple silicon Macs.
+
+**Linux**
+- **AppImage:** Make the downloaded file executable, then launch it. From a terminal, you can use `chmod +x MarioKart64Recompiled*.AppImage` and then run the AppImage.
+- **Flatpak:** Install the downloaded Flatpak bundle with your distribution's Flatpak software manager or with `flatpak install --user ./MarioKart64Recompiled-*.flatpak`.
+- **tar.gz:** Extract the archive and run the included executable.
+
+On Steam Deck, switch to Desktop Mode, download and extract the Linux package, add the executable or AppImage to Steam, and then return to Gaming Mode.
+
+### First launch and ROM setup
+
+1. Start Mario Kart 64: Recompiled.
+2. In the launcher, choose the ROM selection option.
+3. Select your own North American Mario Kart 64 ROM.
+4. Start the game.
+
+The project loads the required game data from the ROM you provide. You do not need to extract the ROM's files manually.
+
+The supported game is the **North American Nintendo 64 release**. This is a dedicated recompiled port, not a general-purpose emulator: it will not run arbitrary N64 games or unrelated Mario Kart ROMs. ROM files in formats other than `.z64` can be converted automatically when they contain the supported game.
 
 ## Features
 
-#### Plug and Play
-Simply provide your copy of the North American version of the game in the main menu and start playing! This project will automatically load assets from the provided copy, so there is no need to go through a separate extraction step or build the game yourself.
+### Native desktop builds
 
-#### Fully Intact N64 Effects
-A lot of care was put into RT64 to make sure all graphical effects were rendered exactly as they did originally on the N64. No workarounds or "hacks" were made to replicate these effects, with the only modifications to them being made for enhancement purposes such as widescreen support.
+Prebuilt releases are provided for Windows, macOS, and Linux. The macOS package is universal for Intel and Apple silicon, and Linux packages are available for x86_64 and ARM64.
 
-#### Easy-to-Use Menus
-Gameplay settings, graphics settings, input mappings, and audio settings can all be configured with the in-game config menu. The menus can all be used with mouse, controller, or keyboard for maximum convenience.
+### Modern rendering with RT64
 
-#### High Framerate Support
-Play at any framerate you want thanks to functionality provided by RT64! Game objects and terrain, texture scrolling, screen effects, and most HUD elements are all rendered at high framerates. By default, this project is configured to run at your monitor's refresh rate. You can also play at the original framerate of the game if you prefer. **Changing framerate has no effect on gameplay.**
+RT64 provides the rendering engine. The project preserves the look and behavior of the original game's visual effects while adding modern display and rendering options.
 
-**Note**: External framerate limiters (such as the NVIDIA Control Panel) are known to potentially cause problems, so if you notice any stuttering then turn them off and use the manual framerate slider in the in-game graphics menu instead.
+### High-framerate rendering
 
-#### Widescreen and Ultrawide Support
-Any aspect ratio is supported, with most effects modded to work correctly in widescreen. The HUD can also be positioned at 16:9 when using ultrawide aspect ratios if preferred.
+The game can render at high refresh rates instead of being limited to the original display frame rate. Game visuals such as scenery, texture scrolling, effects, and most HUD elements are designed to remain smooth at higher rendering rates.
 
-**Note**: Some animation quirks can be seen at the edges of the screen in certain cutscenes when using very wide aspect ratios.
+The rendering frame rate can be configured in the graphics menu. Changing the rendering frame rate does **not** change the game's gameplay speed.
 
-#### Mod Support
-Install community made mods and texture packs! Mods can change any part of the game, including adding completely new features and content. You can install mods by simply dragging the mod files onto the game window before starting the game or by clicking the **Install Mods** button in the mod menu. Mods can be toggled in the mod menu, and some mods can be configured there as well.
+### Widescreen and ultrawide displays
 
-If you're interested in making mods for this project, check out [the mod template](https://github.com/sonicdcer/MK64RecompModTemplate) and [the modding documentation](https://hackmd.io/fMDiGEJ9TBSjomuZZOgzNg). If you're interested in making texture packs, check out [the RT64 documentation](https://github.com/rt64/rt64/blob/main/TEXTURE-PACKS.md).
+The game supports widescreen and ultrawide aspect ratios. Most visual effects are adjusted for wider displays, and the HUD can optionally remain positioned within a 16:9 area when playing on an ultrawide monitor.
 
-#### Additional Control Options
-Customize your experience by setting your stick deadzone to your liking, as well as adjusting the X and Y axis inversion for aiming.
+Some cutscene animations may show minor visual quirks near the edges at very wide aspect ratios.
 
-#### Four-Player Local Multiplayer
-Connect up to four game controllers for local multiplayer. Controllers are assigned to the first available N64 player port when connected, each player receives input only from their own controller, and rumble is sent only to the controller that requested it. Player 1 can also use the keyboard alongside the first controller.
+### Four-player local multiplayer
 
-#### Low Input Lag
-This project has been optimized to have as little input lag as possible, making the game feel more responsive than ever!
+Connect up to four controllers for local multiplayer. Controllers are assigned to the first available Nintendo 64 player port. Each controller sends input to its assigned player, and rumble is sent to the controller that requested it.
 
-#### Linux and Steam Deck Support
-A Linux binary as well as a Flatpak is available for playing on most up-to-date distros, including on the Steam Deck.
+Player 1 can also use the keyboard alongside the first controller.
 
-To play on Steam Deck, extract the Linux build onto your deck. Then, in desktop mode, right click the MarioKart64Recompiled executable file and select "Add to Steam". From there, you can return to Gaming mode and configure the controls as needed.
+### Controller and input settings
 
-## Planned Features
-* Model Replacements
-* Ray Tracing (via RT64)
-* Multi-language support with support for loading custom translations
+Configure input mappings and adjust available control options from the in-game menus. Options include stick deadzones and X/Y axis inversion.
 
-## FAQ
+### In-game configuration menus
 
-#### What is static recompilation?
-Static recompilation is the process of automatically translating an application from one platform to another. For more details, check out the full description of how this project's recompilation works here: [N64: Recompiled](https://github.com/Mr-Wiseguy/N64Recomp).
+The menus provide settings for graphics, gameplay, controls, and audio. They can be navigated with a mouse, keyboard, or controller.
 
-#### How is this related to the decompilation project?
-Unlike N64 ports in the past, this project is not based on the source code provided by a decompilation of the game. This is because static recompilation bypasses the need for decompiled source code when making a port, allowing ports to be made **without source code**. However, the reverse engineering work done by the decompilation team was invaluable for providing some of the enhancements featured in this project. For this reason, the project uses headers and some functions from the decompilation project in order to make modifications to the game. Many thanks to the decompilation team for all of the hard work they've done.
+### Mod and texture-pack support
 
-#### Where is the savefile stored?
-- Windows: `%LOCALAPPDATA%\MarioKart64Recompiled\saves`
-- Linux: `~/.config/MarioKart64Recompiled/saves`
-- macOS: `~/Library/Application Support/MarioKart64Recompiled/saves`
+The project supports community-created mods and texture packs. Mods can change existing game content and can also add or modify features.
 
-#### How do I choose a different ROM?
-**You don't.** This project is **only** a port of MarioKart 64, and it will only accept one specific ROM: the US version of the N64 release of MarioKart 64. ROMs in formats other than .z64 will be automatically converted, as long as it is the correct ROM. **It is not an emulator and it cannot run any arbitrary ROM.** 
+To install a mod:
+1. Open the game launcher.
+2. Drag the mod file onto the game window before starting the game, or use **Install Mods** in the mod menu.
+3. Open the mod menu to enable or disable installed mods.
+4. Configure individual mods there when they provide their own options.
 
-Instead, you can change the game by installing mods. See the [mod support](#mod-support) section for details.
+Only use mods made for Mario Kart 64: Recompiled. A mod intended for a different game, emulator, or version may not work.
 
-#### Can you run this project as a portable application?
-Yes, if you place a file named `portable.txt` in the same folder as the executable then this project will run in portable mode. In portable mode, the save files, config files, and mods are placed in the same folder as the executable.
+### Input responsiveness
 
-If you want to play a modded ROM or in another language, note that support for modding and other languages will be added to the project itself in the future and will not rely on you supplying a different ROM. 
+The project is designed to keep input latency low. For the best results, use the in-game frame-rate setting rather than forcing a separate frame-rate limit through your graphics driver.
 
-## Known Issues
-* Intel GPUs on Linux may not currently work. If you have experience with Vulkan development on Linux, help here would be greatly appreciated!
-* The prebuilt Linux binary may not work correctly on some distributions of Linux. If you encounter such an issue, building the project locally yourself is recommended. A Flatpak or AppImage may be provided in the future to solve this issue. Adding the Linux version to Steam and setting "Steam Linux Runtime" as the compatibility tool or launching it via Gamescope may work around the issue. Alternatively, running the Windows version with Proton is known to work well and may also work around this issue.
-* Overlays such as MSI Afterburner and other software such as Wallpaper Engine can cause performance issues with this project that prevent the game from rendering correctly. Disabling such software is recommended.
+## System requirements
 
-## Building
-Building is not required to play this project, as prebuilt binaries (which do not contain game assets) can be found in this fork's [GitHub Releases](https://github.com/nvd123-YT/MarioKart64Recomp/releases/latest) section. Instructions on how to build this project can be found in the [BUILDING.md](BUILDING.md) file.
+A compatible graphics device is required. The GPU must support at least one of the rendering paths used by the project:
 
-## Libraries Used and Projects Referenced
-* [RT64](https://github.com/rt64/rt64) for the project's rendering engine
-* [RmlUi](https://github.com/mikke89/RmlUi) for building the menus and launcher
-* [lunasvg](https://github.com/sammycage/lunasvg) for SVG rendering, used by RmlUi
-* [FreeType](https://freetype.org/) for font rendering, used by RmlUi  
-* [moodycamel::ConcurrentQueue](https://github.com/cameron314/concurrentqueue) for semaphores and fast, lock-free MPMC queues
-* [Gamepad Motion Helpers](https://github.com/JibbSmart/GamepadMotionHelpers) for sensor fusion and calibration algorithms to implement gyro aiming
-* [MarioKart 64 Decompilation](https://github.com/n64decomp/mk64) for headers and some function definitions, used for making patches or some enhancements
-* [Ares emulator](https://github.com/ares-emulator/ares) for RSP vector instruction reference implementations, used in RSP recompilation
+- **Windows:** Direct3D 12 with Shader Model 6, or a supported Vulkan 1.2 driver.
+- **Linux:** Vulkan 1.2.
+- **macOS:** Metal with Argument Buffers Tier 2 support.
 
-Special thanks to [thecozies](https://github.com/thecozies) for designing and helping implement the launcher and config menus!
+On x86-64 systems, the CPU must support **SSE4.1**. ARM64 builds require an ARM64 processor.
+
+For macOS, use Apple silicon or a supported Intel Mac running macOS 13 or newer. Actual compatibility can vary with GPU model, operating-system version, and graphics-driver quality. Keeping your operating system and graphics drivers up to date is recommended.
+
+## Saves, settings, and portable mode
+
+### Save-file locations
+
+Save data is stored in your user profile by default:
+
+| Operating system | Save directory |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%\MarioKart64Recompiled\saves` |
+| Linux | `~/.config/MarioKart64Recompiled/saves` |
+| macOS | `~/Library/Application Support/MarioKart64Recompiled/saves` |
+
+Back up this folder before reinstalling the application, changing builds, or making substantial mod changes.
+
+### Portable mode
+
+To keep saves, configuration files, and mods alongside the application:
+
+1. Open the folder containing the `MarioKart64Recompiled` executable.
+2. Create an empty file named `portable.txt` in that same folder.
+3. Launch the application.
+
+When portable mode is enabled, the application's saves, configuration, and mods are stored in the application folder instead of the normal user-profile locations. Make sure that folder is writable.
+
+## Troubleshooting
+
+### The application crashes or does not start
+
+- Update your graphics drivers and operating system.
+- Confirm that your GPU supports one of the required graphics APIs.
+- Close overlays and graphics-injection tools temporarily. Software such as MSI Afterburner or other on-screen overlays can interfere with rendering.
+- Make sure the application was fully extracted before launching it; do not run it from inside the ZIP archive.
+- Confirm that you selected a valid North American Mario Kart 64 ROM.
+
+### The game stutters
+
+- Disable external frame-rate limiters in driver-control software.
+- Adjust the frame-rate setting in the in-game graphics menu.
+- Temporarily disable overlays, screen recorders, and animated desktop software to check whether they are affecting performance.
+
+### The game does not recognize a ROM
+
+This project only supports the North American Nintendo 64 release of Mario Kart 64. It is not an emulator for arbitrary ROMs. Verify that your file is a complete dump of the supported release and select that file in the launcher.
+
+### A mod does not load or causes problems
+
+- Verify that the mod was made for Mario Kart 64: Recompiled.
+- Check that the mod was installed through the launcher or the supported mod-install flow.
+- Disable the mod and restart the game to determine whether it is responsible.
+- Back up your saves before testing unfamiliar mods.
+
+### Linux graphics problems
+
+Vulkan support depends on the GPU and the installed driver. Install current drivers for your hardware. If one package format does not work on your distribution, try another Linux package supplied with the release.
+
+## Building from source
+
+Building is optional. Prebuilt application packages are available in the **Releases** section.
+
+For source builds, submodules, ROM preparation, recompilation tools, dependencies, and platform-specific build commands, see the project's [Building Guide](BUILDING.md).
+
+A legally obtained North American Mario Kart 64 ROM is required for the build process. The ROM and generated game assets are not distributed with this project.
+
+## Credits and acknowledgements
+
+This project builds on the work of several open-source projects and contributors:
+
+- **N64: Recompiled** — static recompilation infrastructure.
+- **RT64** — rendering engine.
+- **RmlUi** — launcher and in-game user interface.
+- **lunasvg** — SVG rendering used by the interface.
+- **FreeType** — font rendering.
+- **moodycamel::ConcurrentQueue** — concurrent queues and synchronization utilities.
+- **Gamepad Motion Helpers** — controller motion and sensor-fusion utilities.
+- **Mario Kart 64 decompilation project** — research, headers, and function information used when implementing game modifications.
+- **Ares** — reference implementations for RSP vector instructions.
+- **thecozies** — launcher and configuration-menu design and implementation contributions.
+
+Please review the included [license](COPYING) for licensing and distribution terms.
+
+---
+
+*Mario Kart 64 is a trademark of Nintendo. This project is an independent fan project and is not affiliated with, endorsed by, or sponsored by Nintendo. You must provide your own game copy.*
