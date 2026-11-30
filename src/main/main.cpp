@@ -179,7 +179,7 @@ void update_gfx(void*) {
 
     // Start the game from the main loop, after the RT64 frame and its UI callback
     // have both returned. Starting from draw_hook still ran inside RT64's frame.
-    if (!ultramodern::is_game_started()) {
+    if (!ultramodern::is_game_started() && !recompui::is_ui_frame_active()) {
         recompui::process_pending_start_game();
     }
 }
