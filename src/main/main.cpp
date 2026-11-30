@@ -177,11 +177,9 @@ ultramodern::renderer::WindowHandle create_window(ultramodern::gfx_callbacks_t::
 void update_gfx(void*) {
     recomp::handle_events();
 
-    // Start the game from the main loop, after the RT64 frame and its UI callback
-    // have both returned. Starting from draw_hook still ran inside RT64's frame.
-    if (!ultramodern::is_game_started() && !recompui::is_ui_frame_active()) {
-        recompui::process_pending_start_game();
-    }
+    // Consume Start Game requests on the main loop. The UI-side frame mutex
+    // waits for RT64's callback to fully return before making the transition.
+    recompui::process_pending_start_game();
 }
 
 static SDL_AudioCVT audio_convert;
