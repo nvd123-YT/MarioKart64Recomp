@@ -52,6 +52,7 @@ namespace recompui {
     // Defer game startup until the active RmlUi event/update/render pass has completed.
     void request_start_game();
     void process_pending_start_game();
+    bool is_ui_frame_active();
     bool is_context_shown(ContextId context);
     bool is_context_capturing_input();
     bool is_context_capturing_mouse();
