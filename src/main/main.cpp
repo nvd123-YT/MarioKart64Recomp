@@ -75,7 +75,7 @@ ultramodern::gfx_callbacks_t::gfx_data_t create_gfx() {
     SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
 
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) > 0) {
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) < 0) {
         exit_error("Failed to initialize SDL2: %s\n", SDL_GetError());
     }
 
@@ -176,6 +176,12 @@ ultramodern::renderer::WindowHandle create_window(ultramodern::gfx_callbacks_t::
 
 void update_gfx(void*) {
     recomp::handle_events();
+
+    // Start the game from the main loop, after the RT64 frame and its UI callback
+    // have both returned. Starting from draw_hook still ran inside RT64's frame.
+    if (!ultramodern::is_game_started()) {
+        recompui::process_pending_start_game();
+    }
 }
 
 static SDL_AudioCVT audio_convert;
@@ -198,6 +204,12 @@ static uint32_t discarded_output_frames;
 constexpr uint32_t bytes_per_frame = input_channels * sizeof(float);
 
 void queue_samples(int16_t* audio_data, size_t sample_count) {
+    // Audio output is optional so that a temporarily unavailable device does not
+    // prevent the game from starting.
+    if (audio_device == 0) {
+        return;
+    }
+
     // Buffer for holding the output of swapping the audio channels. This is reused across
     // calls to reduce runtime allocations.
     static std::vector<float> swap_buffer;
@@ -265,6 +277,10 @@ void queue_samples(int16_t* audio_data, size_t sample_count) {
 }
 
 size_t get_frames_remaining() {
+    if (audio_device == 0) {
+        return 0;
+    }
+
     constexpr float buffer_offset_frames = 1.0f;
     // Get the number of remaining buffered audio bytes.
     uint64_t buffered_byte_count = SDL_GetQueuedAudioSize(audio_device);
@@ -320,13 +336,15 @@ void reset_audio(uint32_t output_freq) {
 
 
     audio_device = SDL_OpenAudioDevice(nullptr, false, &spec_desired, nullptr, 0);
-    if (audio_device == 0) {
-        exit_error("SDL error opening audio device: %s\n", SDL_GetError());
-    }
-    SDL_PauseAudioDevice(audio_device, 0);
-
     output_sample_rate = output_freq;
     update_audio_converter();
+
+    if (audio_device == 0) {
+        fprintf(stderr, "Warning: SDL could not open an audio output device: %s. Continuing without audio.\\n", SDL_GetError());
+        return;
+    }
+
+    SDL_PauseAudioDevice(audio_device, 0);
 }
 
 // extern RspUcodeFunc njpgdspMain;
@@ -637,7 +655,9 @@ int main(int argc, char** argv) {
 #endif
 
     // Initialize SDL audio and set the output frequency.
-    SDL_InitSubSystem(SDL_INIT_AUDIO);
+    if (SDL_InitSubSystem(SDL_INIT_AUDIO) < 0) {
+        fprintf(stderr, "Warning: SDL audio initialization failed: %s. Continuing without audio.\\n", SDL_GetError());
+    }
     reset_audio(48000);
 
     // Source controller mappings file
@@ -743,6 +763,16 @@ int main(int argc, char** argv) {
     );
 
     NFD_Quit();
+
+    // Stop SDL's audio thread and release the queued buffer before shutting down
+    // SDL itself. This also keeps SDL device teardown out of static destruction.
+    if (audio_device != 0) {
+        SDL_PauseAudioDevice(audio_device, 1);
+        SDL_ClearQueuedAudio(audio_device);
+        SDL_CloseAudioDevice(audio_device);
+        audio_device = 0;
+    }
+    SDL_Quit();
 
     if (preloaded) {
         release_preload(preload_context);
