@@ -51,6 +51,38 @@ void select_rom() {
 
 recompui::ContextId launcher_context;
 
+namespace {
+    // Start Game is requested from an RmlUi event handler. Do not start the game
+    // or hide documents until the renderer has completed that event's frame.
+    std::atomic_bool start_game_requested{ false };
+}
+
+void recompui::request_start_game() {
+    start_game_requested.store(true, std::memory_order_release);
+}
+
+void recompui::process_pending_start_game() {
+    if (!start_game_requested.exchange(false, std::memory_order_acq_rel)) {
+        return;
+    }
+
+    // Ignore duplicate clicks or stale requests after the game has already started.
+    if (ultramodern::is_game_started()) {
+        return;
+    }
+
+    if (supported_games.empty() || !recomp::is_rom_valid(supported_games[0].game_id)) {
+        mm_rom_valid = false;
+        model_handle.DirtyVariable("mm_rom_valid");
+        recompui::message_box("The selected Mario Kart 64 ROM is no longer valid. Please select it again.");
+        return;
+    }
+
+    // Finish the UI transition before waking the game-start thread.
+    recompui::hide_all_contexts();
+    recomp::start_game(supported_games[0].game_id);
+}
+
 recompui::ContextId recompui::get_launcher_context_id() {
 	return launcher_context;
 }
