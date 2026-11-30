@@ -338,7 +338,7 @@ void reset_audio(uint32_t output_freq) {
     update_audio_converter();
 
     if (audio_device == 0) {
-        fprintf(stderr, "Warning: SDL could not open an audio output device: %s. Continuing without audio.\\n", SDL_GetError());
+        fprintf(stderr, "Warning: SDL could not open an audio output device: %s. Continuing without audio.\n", SDL_GetError());
         return;
     }
 
@@ -654,7 +654,7 @@ int main(int argc, char** argv) {
 
     // Initialize SDL audio and set the output frequency.
     if (SDL_InitSubSystem(SDL_INIT_AUDIO) < 0) {
-        fprintf(stderr, "Warning: SDL audio initialization failed: %s. Continuing without audio.\\n", SDL_GetError());
+        fprintf(stderr, "Warning: SDL audio initialization failed: %s. Continuing without audio.\n", SDL_GetError());
     }
     reset_audio(48000);
 
