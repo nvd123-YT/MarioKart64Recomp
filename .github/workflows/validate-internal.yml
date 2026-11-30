@@ -1,4 +1,5 @@
 name: validate-internal
+# Pull requests validate the production/release configurations.
 on:
   pull_request:
     types: [opened, synchronize]
