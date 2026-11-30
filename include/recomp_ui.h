@@ -49,6 +49,9 @@ namespace recompui {
     void show_context(ContextId context, std::string_view param);
     void hide_context(ContextId context);
     void hide_all_contexts();
+    // Defer game startup until the active RmlUi event/update/render pass has completed.
+    void request_start_game();
+    void process_pending_start_game();
     bool is_context_shown(ContextId context);
     bool is_context_capturing_input();
     bool is_context_capturing_mouse();
