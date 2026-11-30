@@ -66,6 +66,10 @@ void recompui::process_pending_start_game() {
         return;
     }
 
+    // Wait for any in-flight RT64 frame to finish, and prevent a new frame from
+    // starting until the menu is hidden and the runtime has been signaled.
+    auto ui_frame_lock = recompui::acquire_ui_frame_lock();
+
     // Ignore duplicate clicks or stale requests after the game has already started.
     if (ultramodern::is_game_started()) {
         return;
