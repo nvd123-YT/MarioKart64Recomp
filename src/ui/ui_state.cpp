@@ -777,15 +777,17 @@ void draw_hook(RT64::RenderCommandList* command_list, RT64::RenderFramebuffer* s
         ui_state->render_interface.end(command_list, swap_chain_framebuffer);
     }
 
-    // Event listeners may request transitions while RmlUi is dispatching input or
-    // updating the document. Apply them only after Update/Render has fully returned.
-    recompui::process_pending_start_game();
 }
 
 void deinit_hook() {
-    recompui::destroy_all_contexts();
-
+    // Teardown can race with main-thread SDL events. Serialize it with draw_hook
+    // and make repeated/partial teardown harmless.
     std::lock_guard lock {ui_state_mutex};
+    if (!ui_state) {
+        return;
+    }
+
+    recompui::destroy_all_contexts();
     Rml::Debugger::Shutdown();
     Rml::Shutdown();
     ui_state->unload();
