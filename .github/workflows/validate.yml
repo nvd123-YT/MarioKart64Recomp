@@ -18,8 +18,8 @@ on:
       MK64_TOKEN:
         required: true
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ !inputs.release_only }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: false
 jobs:
   build-linux:
     runs-on: ubuntu-22.04

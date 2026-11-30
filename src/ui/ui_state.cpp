@@ -6,6 +6,7 @@
 #endif
 #include <chrono>
 
+
 #include "rt64_render_hooks.h"
 
 #include "concurrentqueue.h"
@@ -78,6 +79,15 @@ Rml::Element* get_target(Rml::ElementDocument* document, Rml::Element* element) 
     }
     // Return the element directly if no target exists.
     return element;
+}
+
+namespace {
+    // Serializes game-start transitions with the complete RT64 draw callback.
+    std::mutex ui_frame_mutex{};
+}
+
+std::unique_lock<std::mutex> recompui::acquire_ui_frame_lock() {
+    return std::unique_lock<std::mutex>{ ui_frame_mutex };
 }
 
 namespace recompui {
@@ -549,6 +559,8 @@ void recompui::activate_mouse() {
 }
 
 void draw_hook(RT64::RenderCommandList* command_list, RT64::RenderFramebuffer* swap_chain_framebuffer) {
+    // Keep the entire RT64 callback atomic with respect to Start Game/shutdown.
+    std::lock_guard frame_lock{ ui_frame_mutex };
 
     apply_background_input_mode();
 
@@ -777,15 +789,18 @@ void draw_hook(RT64::RenderCommandList* command_list, RT64::RenderFramebuffer* s
         ui_state->render_interface.end(command_list, swap_chain_framebuffer);
     }
 
-    // Event listeners may request transitions while RmlUi is dispatching input or
-    // updating the document. Apply them only after Update/Render has fully returned.
-    recompui::process_pending_start_game();
 }
 
 void deinit_hook() {
-    recompui::destroy_all_contexts();
-
+    // Keep teardown ordered after any in-flight draw callback and before any
+    // pending main-thread Start Game transition.
+    std::lock_guard frame_lock{ ui_frame_mutex };
     std::lock_guard lock {ui_state_mutex};
+    if (!ui_state) {
+        return;
+    }
+
+    recompui::destroy_all_contexts();
     Rml::Debugger::Shutdown();
     Rml::Shutdown();
     ui_state->unload();

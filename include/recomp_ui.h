@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 #include <list>
+#include <mutex>
 
 // TODO move this file into src/ui
 
@@ -52,6 +53,7 @@ namespace recompui {
     // Defer game startup until the active RmlUi event/update/render pass has completed.
     void request_start_game();
     void process_pending_start_game();
+    std::unique_lock<std::mutex> acquire_ui_frame_lock();
     bool is_context_shown(ContextId context);
     bool is_context_capturing_input();
     bool is_context_capturing_mouse();
