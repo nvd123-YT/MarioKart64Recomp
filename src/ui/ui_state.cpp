@@ -776,6 +776,10 @@ void draw_hook(RT64::RenderCommandList* command_list, RT64::RenderFramebuffer* s
         ui_state->context->Render();
         ui_state->render_interface.end(command_list, swap_chain_framebuffer);
     }
+
+    // Event listeners may request transitions while RmlUi is dispatching input or
+    // updating the document. Apply them only after Update/Render has fully returned.
+    recompui::process_pending_start_game();
 }
 
 void deinit_hook() {
