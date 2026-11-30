@@ -5,6 +5,7 @@
 #include <SDL2/SDL_video.h>
 #endif
 #include <chrono>
+#include <atomic>
 
 #include "rt64_render_hooks.h"
 
@@ -78,6 +79,28 @@ Rml::Element* get_target(Rml::ElementDocument* document, Rml::Element* element) 
     }
     // Return the element directly if no target exists.
     return element;
+}
+
+namespace {
+    // Set for the full RT64 draw callback. The main thread uses this barrier
+    // before consuming a Start Game request so the runtime cannot start while
+    // the renderer is still dispatching UI events or drawing the current frame.
+    std::atomic_bool ui_frame_active{ false };
+
+    class UiFrameGuard {
+    public:
+        UiFrameGuard() {
+            ui_frame_active.store(true, std::memory_order_release);
+        }
+
+        ~UiFrameGuard() {
+            ui_frame_active.store(false, std::memory_order_release);
+        }
+    };
+}
+
+bool recompui::is_ui_frame_active() {
+    return ui_frame_active.load(std::memory_order_acquire);
 }
 
 namespace recompui {
@@ -549,6 +572,10 @@ void recompui::activate_mouse() {
 }
 
 void draw_hook(RT64::RenderCommandList* command_list, RT64::RenderFramebuffer* swap_chain_framebuffer) {
+
+    // Construct this before the UI mutex guard so the active flag is cleared
+    // only after draw_hook has released all UI state locks.
+    UiFrameGuard ui_frame_guard{};
 
     apply_background_input_mode();
 
