@@ -5,7 +5,7 @@
 #include <SDL2/SDL_video.h>
 #endif
 #include <chrono>
-#include <atomic>
+
 
 #include "rt64_render_hooks.h"
 
@@ -82,25 +82,12 @@ Rml::Element* get_target(Rml::ElementDocument* document, Rml::Element* element) 
 }
 
 namespace {
-    // Set for the full RT64 draw callback. The main thread uses this barrier
-    // before consuming a Start Game request so the runtime cannot start while
-    // the renderer is still dispatching UI events or drawing the current frame.
-    std::atomic_bool ui_frame_active{ false };
-
-    class UiFrameGuard {
-    public:
-        UiFrameGuard() {
-            ui_frame_active.store(true, std::memory_order_release);
-        }
-
-        ~UiFrameGuard() {
-            ui_frame_active.store(false, std::memory_order_release);
-        }
-    };
+    // Serializes game-start transitions with the complete RT64 draw callback.
+    std::mutex ui_frame_mutex{};
 }
 
-bool recompui::is_ui_frame_active() {
-    return ui_frame_active.load(std::memory_order_acquire);
+std::unique_lock<std::mutex> recompui::acquire_ui_frame_lock() {
+    return std::unique_lock<std::mutex>{ ui_frame_mutex };
 }
 
 namespace recompui {
@@ -572,10 +559,8 @@ void recompui::activate_mouse() {
 }
 
 void draw_hook(RT64::RenderCommandList* command_list, RT64::RenderFramebuffer* swap_chain_framebuffer) {
-
-    // Construct this before the UI mutex guard so the active flag is cleared
-    // only after draw_hook has released all UI state locks.
-    UiFrameGuard ui_frame_guard{};
+    // Keep the entire RT64 callback atomic with respect to Start Game/shutdown.
+    std::lock_guard frame_lock{ ui_frame_mutex };
 
     apply_background_input_mode();
 
@@ -807,8 +792,9 @@ void draw_hook(RT64::RenderCommandList* command_list, RT64::RenderFramebuffer* s
 }
 
 void deinit_hook() {
-    // Teardown can race with main-thread SDL events. Serialize it with draw_hook
-    // and make repeated/partial teardown harmless.
+    // Keep teardown ordered after any in-flight draw callback and before any
+    // pending main-thread Start Game transition.
+    std::lock_guard frame_lock{ ui_frame_mutex };
     std::lock_guard lock {ui_state_mutex};
     if (!ui_state) {
         return;
